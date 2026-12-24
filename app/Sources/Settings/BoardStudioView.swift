@@ -67,8 +67,18 @@ struct BoardStudioView: View {
     @SwiftUI.State private var importCode = ""
     @SwiftUI.State private var importError = false
     @SwiftUI.State private var notice: String?
+    /// 从积木盒拖出来的那块和指针位置（窗口坐标）。
+    @SwiftUI.State private var carried: (kind: WidgetKind, point: CGPoint)?
+    @SwiftUI.State private var canvasFrame = CGRect.zero
+    @Environment(\.displayScale) private var displayScale
 
-    private var screen: StudioScreen { selection.screen }
+    /// 没接副屏时没有「当前副屏」，先用带鱼屏模拟；接上后自动换成真的比例。
+    private var screen: StudioScreen {
+        selection.screen == .connected && settings.boardTargetSize == nil ? .ultrawide : selection.screen
+    }
+    private var screens: [StudioScreen] {
+        StudioScreen.allCases.filter { $0 != .connected || settings.boardTargetSize != nil }
+    }
     private var selected: String? { selection.widgetID }
     private var pixels: CGSize { screen.size(target: settings.boardTargetSize) }
     private var canvas: BoardCanvas { BoardCanvas(screen: pixels) }
@@ -87,7 +97,9 @@ struct BoardStudioView: View {
     var body: some View {
         GeometryReader { proxy in
             workspace(proxy.size)
+                .overlay(alignment: .topLeading) { floating(in: proxy.frame(in: .global).origin) }
         }
+        .onPreferenceChange(StudioCanvasFrame.self) { canvasFrame = $0 }
         .onAppear { if !snapshot { app.turnStudioPage = turnPage } }
         .onDisappear { if !snapshot { app.turnStudioPage = nil } }
         .onChange(of: page.id) { _, _ in
@@ -99,15 +111,74 @@ struct BoardStudioView: View {
         .sheet(isPresented: $importing) { importPanel }
     }
 
+    /// 手里那块跟着指针走；在画面上方时画面里会亮出落点。
+    @ViewBuilder private func floating(in origin: CGPoint) -> some View {
+        if let carried {
+            StudioWidgetBox.thumb(carried.kind, settings: settings, quota: quota, scale: displayScale)
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.panel))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.accent.opacity(0.6)))
+                .shadow(color: theme.shadowTint.opacity(0.35), radius: 12, y: 8)
+                .opacity(landing == nil ? 0.95 : 0.8)
+                .position(x: carried.point.x - origin.x, y: carried.point.y - origin.y)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    private var landing: GridSlot? { carried.flatMap { landing($0.kind, at: $0.point) } }
+
+    private func landing(_ kind: WidgetKind, at point: CGPoint) -> GridSlot? {
+        guard canvasFrame.width > 0, canvasFrame.contains(point) else { return nil }
+        let zoom = canvasFrame.width / canvas.size.width
+        return StudioDraftModel.landing(kind, at: CGPoint(x: (point.x - canvasFrame.minX) / zoom, y: (point.y - canvasFrame.minY) / zoom),
+                                        engine: MagneticGridEngine(grid: layout.grid, canvas: canvas.size), widgets: page.widgets)
+    }
+
+    private func dropCarried(_ kind: WidgetKind, at point: CGPoint) {
+        carried = nil
+        guard canvasFrame.contains(point) else { return }
+        guard let slot = landing(kind, at: point) else { noRoom(); return }
+        place(kind, at: slot)
+    }
+
     private func workspace(_ size: CGSize) -> some View {
         let natural = (size.width - 56) * canvas.size.height / max(1, canvas.size.width)
-        let room = size.height - 36 - 32 - 120 - 300
+        let room = size.height - 36 - 32 - 120 - 300 - (settings.needsWelcome ? 72 : 0)
         let stageHeight = max(110, min(natural, room))
         return VStack(alignment: .leading, spacing: 16) {
+            if settings.needsWelcome { welcome }
             toolbar
             stagePanel(height: stageHeight)
             console.frame(maxHeight: .infinity)
         }
+    }
+
+    // MARK: 第一次打开
+
+    /// 首次引导就一条：认出了哪块屏、或者还没接屏。下面的画面就是副屏会显示的样子，选预设、拖积木都在同一处。
+    private var welcome: some View {
+        SettingsGroup {
+            HStack(spacing: 14) {
+                Image(systemName: settings.boardTargetSize == nil ? "display.trianglebadge.exclamationmark" : "display")
+                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.accent).frame(width: 24)
+                Text(welcomeText).font(settingsFont(14, 560)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
+                Button(L("开始使用", "Get started")) {
+                    if dirty { _ = model.apply(using: settings.applyBoard) }
+                    settings.finishWelcome()
+                }
+                .buttonStyle(SettingsButtonStyle(tone: .primary))
+            }
+            .padding(.horizontal, 20).frame(minHeight: 56)
+        }
+    }
+
+    private var welcomeText: String {
+        guard settings.boardTargetSize != nil else {
+            return L("还没接副屏，先用模拟屏看看。接上后会自动铺满。", "No second display yet, so here is a preview. It fills the screen as soon as you connect one.")
+        }
+        let name = app.targetName ?? L("副屏", "your second display")
+        return L("已显示在「\(name)」。选一套版式，或拖动积木自己排。", "Showing on \(name). Pick a preset or drag widgets.")
     }
 
     // MARK: 顶部：预设与草稿操作
@@ -157,7 +228,7 @@ struct BoardStudioView: View {
     private func stagePanel(height: CGFloat) -> some View {
         SettingsGroup {
             HStack(spacing: 8) {
-                SettingsChoice(title: L("模拟屏幕", "Preview screen"), choices: StudioScreen.allCases, value: $selection.screen,
+                SettingsChoice(title: L("模拟屏幕", "Preview screen"), choices: screens, value: Binding(get: { screen }, set: { selection.screen = $0 }),
                                display: L("模拟 · ", "Preview · ") + screenLabel(screen), label: screenLabel)
                 Spacer(minLength: 8)
                 pageTabs
@@ -167,7 +238,8 @@ struct BoardStudioView: View {
             }
             .padding(.horizontal, 16).padding(.top, 14)
             StudioStage(page: page, canvas: canvas, grid: layout.grid, settings: settings, quota: quota,
-                        selected: selected, select: select, move: move, resize: resize, add: openAdd, target: target)
+                        selected: selected, select: select, move: move, resize: resize, add: openAdd, target: target,
+                        bringingIn: carried != nil, landing: landing)
                 .frame(height: height)
                 .padding(12)
                 .settingsInset()
@@ -203,10 +275,10 @@ struct BoardStudioView: View {
         HStack(spacing: 8) {
             if let notice {
                 Label(notice, systemImage: "info.circle").foregroundStyle(theme.accentText)
-            } else if let widget = selectedWidget {
-                Text("\(widget.studioTitle) · \(widget.studioSize)").font(settingsFont(13, 640)).foregroundStyle(theme.accentText)
             } else {
-                Text(L("点画面里的积木来编辑 · 拖动换位置 · 拉边上的手柄改大小", "Click a widget to edit · drag to move · pull a handle to resize"))
+                Text(selectedWidget == nil
+                     ? L("点画面里的积木来编辑 · 从积木盒拖一块进来", "Click a widget to edit · drag one in from the box below")
+                     : L("拖动换位置 · 拉边上的手柄改大小", "Drag to move · pull a handle to resize"))
                     .foregroundStyle(theme.text2)
             }
             // 原版额度页上没选条目的来源不画卡，从这里点进去编辑。
@@ -232,9 +304,10 @@ struct BoardStudioView: View {
             Group {
                 if let widget = selectedWidget {
                     BoardWidgetInspector(widget: widget, settings: settings, quota: quota, snapshot: snapshot,
-                                         change: update, delete: deleteWidget, close: resetSelection)
+                                         grid: layout.grid, retier: retier, change: update, delete: deleteWidget, close: resetSelection)
                 } else {
-                    StudioWidgetBox(settings: settings, quota: quota, target: target, empty: page.widgets.isEmpty, add: add, snapshot: snapshot)
+                    StudioWidgetBox(settings: settings, quota: quota, target: target, empty: page.widgets.isEmpty, add: add,
+                                    drag: { carried = ($0, $1) }, drop: { dropCarried($0, at: $1) }, snapshot: snapshot)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -327,6 +400,14 @@ struct BoardStudioView: View {
         }
     }
 
+    private func retier(_ widget: BoardWidget, _ size: WidgetSize) {
+        guard let slot = layout.grid.retiered(widget, to: size, in: page.widgets) else {
+            notice = L("这一页放不下这个大小，先挪开或缩小旁边的积木", "No room for that size here. Move or shrink a neighbour first")
+            return
+        }
+        relocate(widget, slot)
+    }
+
     private func add(_ kind: WidgetKind) {
         let span = layout.grid.span(for: .medium, kind: kind)
         let preferred = GridSlot(col: target?.col ?? 0, row: target?.row ?? 0, colSpan: span.columns, rowSpan: span.rows)
@@ -338,7 +419,12 @@ struct BoardStudioView: View {
             slot = layout.grid.nearest(preferred, in: page.widgets) ?? layout.grid.nearest(unit, in: page.widgets)
         }
         addAt = nil
-        guard let slot, layout.grid.canPlace(slot, in: page.widgets) else { noRoom(); return }
+        guard let slot else { noRoom(); return }
+        place(kind, at: slot)
+    }
+
+    private func place(_ kind: WidgetKind, at slot: GridSlot) {
+        guard layout.grid.canPlace(slot, in: page.widgets) else { noRoom(); return }
         let widget = BoardWidget(kind: kind, surface: kind.defaultSurface, slot: slot)
         var edited = page
         edited.widgets.append(widget)

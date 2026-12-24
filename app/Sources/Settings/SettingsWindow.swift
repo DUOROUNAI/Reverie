@@ -40,15 +40,23 @@ final class AppModel: ObservableObject {
     @Published var targetName: String? = nil
     @Published var axTrusted = AXIsProcessTrusted()
     @Published var autostartOn = false
+    /// 开机启动在系统设置里被关掉了，要用户去那里重新允许。
+    @Published var autostartBlocked = false
     var turnStudioPage: ((Int) -> Void)?
     var repin: () -> Void = {}
     var displaysChanged: () -> Void = {}
 
+    /// 每次查完登录项都会调，参数是「有没有被系统关掉」。
+    var loginItemChecked: (Bool) -> Void = { _ in }
+
     func refreshSystemState() {
         axTrusted = AXIsProcessTrusted()
         DispatchQueue.global().async {
-            let on = Autostart.isOn
-            DispatchQueue.main.async { self.autostartOn = on }
+            let on = Autostart.isOn, blocked = Autostart.isBlocked
+            DispatchQueue.main.async {
+                self.autostartOn = on; self.autostartBlocked = blocked
+                self.loginItemChecked(blocked)
+            }
         }
     }
 }

@@ -1,0 +1,143 @@
+import SwiftUI
+
+/// 副屏动效的开关、时长和共用件。规矩见 docs/design.md「动效」：
+/// 只在内容变化时动；离屏出图、工作台缩绘和快照永远是 `.still`，直接画终态。
+enum MotionLevel {
+    /// 不动，直接终态（环境默认值，所以 ImageRenderer 出图不会停在动画起点）。
+    case still
+    /// 系统开了「减弱动态效果」：只留淡入淡出，不位移、不缩放、不滚数字。
+    case gentle
+    case full
+}
+
+private struct MotionLevelKey: EnvironmentKey { static let defaultValue = MotionLevel.still }
+extension EnvironmentValues {
+    var motion: MotionLevel {
+        get { self[MotionLevelKey.self] }
+        set { self[MotionLevelKey.self] = newValue }
+    }
+}
+
+enum Motion {
+    /// 换歌：封面、背景交叠。
+    static var cover: Animation { paced(.timingCurve(0.45, 0, 0.2, 1, duration: 0.7)) }
+    static var backdrop: Animation { paced(.timingCurve(0.45, 0, 0.2, 1, duration: 1.1)) }
+    /// 歌名、歌手进场；旧的那份退场更快。
+    static var title: Animation { paced(.timingCurve(0.23, 1, 0.32, 1, duration: 0.45)) }
+    static var leave: Animation { paced(.easeOut(duration: 0.16)) }
+    /// 歌词上滚一行：没有回弹。
+    static var lyric: Animation { paced(.spring(duration: 0.55, bounce: 0)) }
+    /// 进页时圆环画出、柱子长起。
+    static var enter: Animation { paced(.timingCurve(0.23, 1, 0.32, 1, duration: 0.7)) }
+    /// 已经在画面上的数值从旧值走到新值（Huemo MAGIC-animated-circular-progress-bar 的曲线）。
+    static var value: Animation { paced(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.4)) }
+    /// 播放、暂停：图标变形和封面明暗。
+    static var toggle: Animation { paced(.timingCurve(0.23, 1, 0.32, 1, duration: 0.28)) }
+    /// 工作台：积木吸附到位、让位。
+    static var snap: Animation { paced(.spring(duration: 0.3, bounce: 0.12)) }
+
+    /// 整体放慢几倍。应用里永远是 1，只有录像工具（scripts/motion-reel.sh）会调大，好逐帧看。
+    nonisolated(unsafe) static var pace = 1.0
+    private static func paced(_ a: Animation) -> Animation { pace == 1 ? a : a.speed(1 / pace) }
+}
+
+extension Animation {
+    /// 晚一点开始；和 `Motion` 的时长一起放慢。
+    func lag(_ seconds: Double) -> Animation { delay(seconds * Motion.pace) }
+}
+
+/// 进页动画放不放：键盘翻页、换主题换字体引起的重建都不放，只有点击、滑动、菜单翻页和数据第一次到才放。
+enum MotionGate {
+    nonisolated(unsafe) private static var quietUntil = Date.distantPast
+    nonisolated(unsafe) private static var last: (look: String, page: String)?
+
+    static var quiet: Bool { Date() < quietUntil }
+    static func hush() { quietUntil = Date().addingTimeInterval(0.4) }
+
+    /// 根视图每次重算时报一次：页没变、外观变了，就是换主题换字体的重建。
+    static func note(look: String, page: String) {
+        if let last, last.page == page, last.look != look { hush() }
+        last = (look, page)
+    }
+}
+
+/// 会走的数值：进页从 0 走到当前值，之后旧值走到新值；`content` 按中间值逐帧重画。
+struct RollingValue<Content: View>: View {
+    let value: Double
+    var delay: Double = 0
+    @ViewBuilder let content: (Double) -> Content
+    @Environment(\.motion) private var motion
+    @SwiftUI.State private var arrived = MotionGate.quiet
+
+    var body: some View {
+        Frame(value: motion == .full && !arrived ? 0 : value, content: content)
+            .animation(motion == .full && arrived ? Motion.value : nil, value: value)
+            .onAppear {
+                guard !arrived else { return }
+                if motion == .full { withAnimation(Motion.enter.lag(delay)) { arrived = true } } else { arrived = true }
+            }
+    }
+
+    private struct Frame: View, Animatable {
+        var value: Double
+        let content: (Double) -> Content
+        var animatableData: Double {
+            get { value }
+            set { value = newValue }
+        }
+        var body: some View { content(value) }
+    }
+}
+
+/// 整块内容换掉时，旧的留在底下，新的盖在上面淡进来，完全盖住后再撤旧的——中间不会露底、不会变暗。
+struct Crossfade<Value: Equatable, Content: View>: View {
+    let value: Value
+    let animation: Animation
+    @ViewBuilder let content: (Value) -> Content
+    @Environment(\.motion) private var motion
+    @SwiftUI.State private var outgoing: Value?
+    @SwiftUI.State private var shown = 1.0
+    @SwiftUI.State private var round = 0
+
+    var body: some View {
+        ZStack {
+            if let outgoing { content(outgoing) }
+            content(value).opacity(shown)
+        }
+        .onChange(of: value) { old, _ in
+            guard motion != .still else { return }
+            outgoing = old
+            shown = 0
+            round += 1
+            let mine = round
+            // 先让「新内容全透明」落一帧，再开始淡入；同一次更新里写 0 又写 1 不会产生动画。
+            DispatchQueue.main.async {
+                withAnimation(animation) { shown = 1 } completion: { if round == mine { outgoing = nil } }
+            }
+        }
+    }
+}
+
+/// 换内容：旧的很快淡掉，新的淡入（文字块再从下面 `rise` 的位置上来）。两份叠在一起，不撑开版面。
+struct Swap<Key: Hashable, Content: View>: View {
+    let key: Key
+    var rise: CGFloat = 0
+    var alignment: Alignment = .topLeading
+    @ViewBuilder let content: Content
+    @Environment(\.motion) private var motion
+
+    var body: some View {
+        ZStack(alignment: alignment) {
+            content.id(key).transition(transition)
+        }
+        .animation(motion == .still ? nil : Motion.title, value: key)
+    }
+
+    private var transition: AnyTransition {
+        guard motion != .still else { return .identity }
+        let rise = motion == .full ? rise : 0
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: rise)).animation(Motion.title.lag(0.08)),
+            removal: .opacity.animation(Motion.leave))
+    }
+}

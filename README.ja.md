@@ -8,7 +8,7 @@
 
 小さなサブディスプレイを「再生中」パネルと AI 使用量ダッシュボードに変える、macOS のメニューバー常駐アプリです。
 
-<p align="center"><img src="docs/screenshots/music.png" width="100%" alt="音楽ページ：ジャケット、曲名、再生位置、操作ボタンと同期歌詞"></p>
+<p align="center"><img src="docs/screenshots/music.gif" width="100%" alt="音楽ページ：ジャケット、曲名、再生位置、操作ボタンと同期歌詞"></p>
 <p align="center"><img src="docs/screenshots/quota.png" width="100%" alt="使用量ページ：Claude、Codex、Antigravity の利用上限リングとプラン表示"></p>
 <p align="center"><img src="docs/screenshots/cost.png" width="100%" alt="支出ページ：合計リングと 3 社のモデル別支出、日別の棒グラフ"></p>
 
@@ -22,7 +22,11 @@
 
 ## どんな画面サイズでも、レイアウトは自由に
 
-2304×528 のバー型ディスプレイ向けに設計しています。それ以外の画面（16:9、4:3、縦型など）ではページがスナップグリッドに並び、メイン画面の **レイアウトスタジオ** で自由に組み替えられます。ウィジェットをドラッグ、端を引いてサイズ変更、空きマスの「＋」で追加。プレビューは実寸で描いたパネルそのものです。
+2304×528 のバー型ディスプレイ向けに設計しています。それ以外の画面（16:9、4:3、縦型など）ではページがスナップグリッドに並び、メイン画面の **レイアウトスタジオ** で自由に組み替えられます。ウィジェット一覧からドラッグして追加、端を引いてサイズ変更、ドラッグで移動。プレビューは実寸で描いたパネルそのものです。800×480 の小型画面、1920×480 や 2560×720 のバー型、480×1920 の縦長バーまで、画面いっぱいに表示します。
+
+ウィジェットは 13 種類：使用量カード、リセットまでの時間、支出合計、支出の内訳、ジャケット、再生操作、歌詞とスペクトラム、今日の概要、時計、天気、カレンダー、Mac の状態（CPU、メモリ、ネットワーク、ディスク、バッテリー）、集中タイマー。
+
+<p align="center"><img src="docs/screenshots/widgets.png" width="100%" alt="集中タイマー、Mac の状態、天気、リセットまでの時間、カレンダーで組んだページ"></p>
 
 <p align="center"><img src="docs/screenshots/studio.png" width="80%" alt="設定のレイアウトスタジオ：使用量ページのライブプレビューとサムネイル付きのウィジェット一覧"></p>
 <p align="center"><img src="docs/screenshots/grid.png" width="60%" alt="16:9 画面に並べた使用量ページ（ピンクテーマ）"></p>
@@ -35,7 +39,13 @@
 
 ## インストール
 
-ソースからビルドします。必要なもの：macOS 14 以降（スペクトラムは 14.2 以降、ビルドには 14.2 以降の SDK）、Xcode Command Line Tools、`cmake`。使用量 / 支出ページには、ログイン済みの [Claude Code](https://claude.com/claude-code)、[Codex CLI](https://github.com/openai/codex)、Antigravity（`agy`）のいずれかが必要です。
+**[最新版をダウンロード](https://github.com/Rurutia-Artemis/Reverie/releases/latest)**（`Reverie-*.dmg`、macOS 14 以降、Apple シリコン / Intel 両対応）。開いて Reverie を「アプリケーション」にドラッグすれば使えます。Apple の公証済みなので、警告なしで起動します。
+
+初回起動時にサブディスプレイを検出してレイアウトスタジオを開きます。プリセットを選べば準備完了です。サブディスプレイがまだなくても、仮想の画面で確認できます。ログイン時の自動起動は 設定 → Display & System でオンにします。使用量 / 支出ページには、ログイン済みの [Claude Code](https://claude.com/claude-code)、[Codex CLI](https://github.com/openai/codex)、Antigravity（`agy`）のいずれかが必要です（音楽ページだけなら不要）。スペクトラムは macOS 14.2 以降で動きます。
+
+### ソースからビルド
+
+Xcode Command Line Tools（macOS 14.2 以降の SDK）が必要です。
 
 ```bash
 git clone https://github.com/Rurutia-Artemis/Reverie.git
@@ -52,9 +62,13 @@ bash scripts/install.sh app/Reverie.app --enable-autostart  # 初回インスト
 
 初回起動時に、メイン以外の最も小さい**外部**ディスプレイ（ノート Mac の内蔵画面は除外）を選んで記憶します。変更は 設定 → Display & System から。新規インストールではポインタロックと `⌥↑ / ⌥↓` グローバルショートカットは既定でオフです。
 
+macOS 専用です。画面もシステム連携も SwiftUI / AppKit で書いているため、Windows 版は作り直しになります。移植は歓迎します（非商用ライセンスのまま）。
+
 **ディスプレイ要件**：macOS が標準の拡張ディスプレイとして認識できる画面（HDMI / USB-C 接続のサブ画面、バー型ディスプレイ、Sidecar iPad など）が必要です。専用ドライバが必要な一部 USB 画面ではそのまま使えない場合があります。
 
 ### アンインストール
+
+DMG から入れた場合：設定 → Display & System で自動起動をオフにし、Reverie を終了して「アプリケーション」からゴミ箱へ移します。ソースから入れた場合：
 
 ```bash
 launchctl bootout "gui/$(id -u)/com.local.reverie" 2>/dev/null || true
@@ -83,6 +97,8 @@ defaults delete com.local.reverie 2>/dev/null || true
 
 - 再生中の情報は macOS の MediaRemote から、[mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) 経由で取得します。
 - 歌詞と高解像度ジャケットは「曲名 + アーティスト」で NetEase の公開 API から取得します。
+- 天気は [Open-Meteo](https://open-meteo.com)（CC BY 4.0）から取得し、送るのは都市の座標（小数 2 桁）だけです。都市の検索では入力した名前を Open-Meteo と Apple の地名検索に送ります。位置情報は使いません。都市を選ばなければ通信しません。
+- 1 日 1 回、GitHub に新しいバージョンがあるか確認します。通知するだけで自動ダウンロードはしません。設定 → Display & System でオフにできます。
 - 使用量は `claude -p`（制御リクエスト `get_usage`。プロンプトは送らず、クォータも消費しません）、`codex app-server`（`account/rateLimits/read`）、`agy usage --json` を起動して読みます。Reverie はそれらのトークンを使いも保存もしません。Claude のプラン倍率を得るため、Claude Code がキーチェーンに保存している項目を `/usr/bin/security` で読み、プラン欄だけを取り出します。項目内のトークンは使わず、キャッシュもログ出力もしません。プランバッジは 設定 → Accounts で手動でも選べます。
 - 任意の使用量 API は、入力したキーで各社の API を呼びます。キーは macOS のキーチェーンにだけ保存し、設定・レイアウト・ログには残しません。
 - 支出は `~/.claude/projects/**/*.jsonl`、`~/.codex/sessions/**/*.jsonl`、`~/.codex/archived_sessions/**/*.jsonl`、Antigravity のローカルセッション DB（読み取りのみ）から計算し、料金は [models.dev](https://models.dev) を使います。差分キャッシュは `~/Library/Application Support/Reverie/` にあります。
@@ -103,6 +119,7 @@ swift scripts/check-window.swift                              # いまサブデ�
 
 - [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) — macOS 15.4 以降での再生中情報の取得
 - [CodexBar](https://github.com/steipete/CodexBar) — CLI の問い合わせ方法と料金表の参考
+- 天気データ：[Open-Meteo](https://open-meteo.com)（CC BY 4.0）
 - フォント：阿里妈妈方圆体（Alimama FangYuanTi VF）© Taobao (China) Software Co., Ltd.、無償商用ライセンスに基づき同梱。日本語の仮名は M PLUS Rounded 1c（SIL Open Font License）
 
 Anthropic、OpenAI、Google、NetEase および上記の各サービスとは関係ありません。各名称はそれぞれの所有者の商標です。

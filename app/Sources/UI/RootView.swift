@@ -12,6 +12,7 @@ struct RootView: View {
     var openSettings: () -> Void = {}
     var quit: () -> Void = {}
     @ObservedObject var chrome = ChromeState()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let canvas = Stage.canvas
 
@@ -21,6 +22,7 @@ struct RootView: View {
             let layout = settings.board.layout(for: canvas.profile)
             let index = settings.boardIndex(in: layout)
             let page = layout.pages[index]
+            let _ = MotionGate.note(look: settings.renderKey, page: page.id)
             let scale = min(g.size.width / canvas.size.width, g.size.height / canvas.size.height)
             ZStack {
                 T.bg
@@ -31,6 +33,7 @@ struct RootView: View {
             }
         }
         .id(settings.renderKey)
+        .environment(\.motion, fixedNow != nil ? .still : reduceMotion ? .gentle : .full)
     }
 
     private func surface(_ page: BoardPage, layout: BoardLayout, index: Int, canvas: BoardCanvas) -> some View {
@@ -58,7 +61,7 @@ struct RootView: View {
 
     @ViewBuilder private func classic(_ role: BoardPageRole) -> some View {
         let select: (Int) -> Void = { value in
-            if let legacy = Page(rawValue: value) { settings.selectBoardPage(role: legacy.boardRole) }
+            if let legacy = Page(rawValue: value) { withAnimation(.easeOut(duration: 0.25)) { settings.selectBoardPage(role: legacy.boardRole) } }
         }
         switch role {
         case .music:
@@ -73,7 +76,23 @@ struct RootView: View {
     }
 }
 
-/// 音乐页：每秒刷新一次（时钟、进度、歌词）。
+/// 按固定间隔重画，外加指定的几个时刻（歌词换句）。
+private struct PlaybackSchedule: TimelineSchedule {
+    let interval: TimeInterval
+    let extra: [Date]
+
+    func entries(from start: Date, mode: Mode) -> AnyIterator<Date> {
+        var tick = start
+        var rest = extra.filter { $0 > start }.sorted()[...]
+        return AnyIterator {
+            if let next = rest.first, next < tick { rest = rest.dropFirst(); return next }
+            defer { tick = tick.addingTimeInterval(interval) }
+            return tick
+        }
+    }
+}
+
+/// 音乐页：每秒刷新一次（时钟、进度），歌词按换句时刻另外刷新。
 private struct MusicHost: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var music: NowPlayingStore
@@ -82,7 +101,7 @@ private struct MusicHost: View {
     let onSelect: (Int) -> Void
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+        TimelineView(PlaybackSchedule(interval: 1, extra: music.lyricSwitches(after: .now))) { ctx in
             let vm = music.vm(now: fixedNow ?? ctx.date)
             MusicPage(vm: vm, actions: actions(for: vm), onSelectPage: onSelect, showTranslation: settings.lyricsTranslation, coverStyle: settings.coverStyle,
                       showBeat: settings.musicRight == .visualizer, spectrum: fixedNow == nil ? spectrum : nil)
@@ -144,7 +163,7 @@ private struct BoardGridHost: View {
     var body: some View {
         let needsPlayback = page.widgets.contains { $0.kind.isMusic }
         let interval: TimeInterval = needsPlayback ? 1 : 20
-        TimelineView(.periodic(from: .now, by: interval)) { ctx in
+        TimelineView(PlaybackSchedule(interval: interval, extra: needsPlayback ? music.lyricSwitches(after: .now) : [])) { ctx in
             let now = fixedNow ?? ctx.date
             let vm = needsPlayback ? music.vm(now: now) : MusicVM()
             GridBoardView(page: page, engine: engine, data: BoardRenderData(
@@ -161,7 +180,8 @@ private struct BoardGridHost: View {
                 }, cost: { period in
                     spendVM(cost, period: period ?? settings.costPeriod, now: now)
                 }, costStyle: settings.costStyle, coverStyle: settings.coverStyle, todayCost: cost.totals?.current(at: now)?.today,
-                showCost: { settings.selectBoardPage(role: .cost) }, setPeriod: { settings.costPeriod = $0 }
+                showCost: { withAnimation(.easeOut(duration: 0.25)) { settings.selectBoardPage(role: .cost) } }, setPeriod: { settings.costPeriod = $0 },
+                live: fixedNow == nil
             ))
         }
     }

@@ -22,6 +22,11 @@ extension WidgetKind {
         case .musicLyrics: L("歌词与频谱", "Lyrics & spectrum")
         case .costOverview: L("消费总额", "Spend total")
         case .costDetail: L("消费明细", "Spend breakdown")
+        case .resetCountdown: L("重置倒计时", "Next resets")
+        case .systemStatus: L("电脑状态", "Mac status")
+        case .weather: L("天气", "Weather")
+        case .monthCalendar: L("月历", "Calendar")
+        case .focusTimer: L("专注计时", "Focus timer")
         }
     }
 
@@ -35,6 +40,11 @@ extension WidgetKind {
         case .musicLyrics: "waveform"
         case .costOverview: "circle.dotted"
         case .costDetail: "chart.bar.xaxis"
+        case .resetCountdown: "arrow.counterclockwise"
+        case .systemStatus: "cpu"
+        case .weather: "cloud.sun"
+        case .monthCalendar: "calendar"
+        case .focusTimer: "timer"
         }
     }
 }
@@ -53,17 +63,25 @@ struct BoardRenderData {
     var todayCost: Double?
     var showCost: () -> Void = {}
     var setPeriod: (CostPeriod) -> Void = { _ in }
+    /// 真上屏时为真：电脑状态、天气、计时读真数据；工作台、积木盒和固定图画示例。
+    var live = false
 }
 
 struct GridBoardView: View {
+    /// 工作台拖动时整页拆成几层分别画：只画背景，或只画一块积木（底透明）。
+    enum Layer: Equatable { case all, background, widget(String) }
+
     let page: BoardPage
     let engine: MagneticGridEngine
     let data: BoardRenderData
+    var layer = Layer.all
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            background
-            if page.onlyMusic, data.music.phase != .track {
+            if layer == .all || layer == .background { background }
+            if layer == .background {
+                EmptyView()
+            } else if layer == .all, page.onlyMusic, data.music.phase != .track {
                 IdleMusicClock(now: data.now, hint: idleHint, scale: min(1, engine.canvas.width / 1150))
                     .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -103,7 +121,7 @@ struct GridBoardView: View {
     }
 
     private var widgets: some View {
-        ForEach(page.widgets) { widget in
+        ForEach(page.widgets.filter { layer == .all || layer == .widget($0.id) }) { widget in
             let rect = engine.widgetFrame(widget, cover: data.coverStyle)
             block(widget, in: rect)
                 .frame(width: rect.width, height: rect.height)
@@ -142,11 +160,15 @@ struct GridBoardView: View {
         case .quotaProvider:
             BoardQuotaWidget(vm: data.quota(config), config: config, size: size)
         case .musicCover:
-            let flush = (config.cover ?? data.coverStyle) == .fullBleed && rect.minX == 0 && rect.height == engine.canvas.height
-            let side = min(rect.width, rect.height)
-            CoverView(art: data.music.artwork, side: side, squareLeading: flush,
+            let bleeds = (config.cover ?? data.coverStyle) == .fullBleed && rect.minX == 0 && rect.height == engine.canvas.height
+            // 格子比屏幕高度窄（1920×480、1280×400 这类屏）时正方形封面顶不满上下：差一点就裁掉左右补满，差得多就改成留边。
+            let fill = CoverFit.of(width: rect.width, height: rect.height, bleeds: bleeds)
+            // 取整数点：封面带暂停收缩的变换，边长带小数时右边会糊半个像素。
+            let side = (fill == .inset ? min(rect.width - engine.grid.margin, rect.height - 2 * engine.grid.margin) : min(rect.width, rect.height)).rounded()
+            CoverView(art: data.music.artwork, side: side, height: fill == .crop ? rect.height : nil, squareLeading: fill == .flush || fill == .crop,
                       glow: data.music.palette.glow, dimmed: !data.music.playing && data.music.phase == .track)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: flush ? .leading : .center)
+                .padding(.leading, fill == .inset ? engine.grid.margin : 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: fill == .none ? .center : .leading)
         case .musicControls:
             BoardPlayerWidget(config: config, data: data, size: size, compact: widget.slot.rowSpan == 1)
         case .musicLyrics:
@@ -156,7 +178,27 @@ struct GridBoardView: View {
         case .costDetail:
             let style = config.style ?? (data.costStyle == .ring ? .columns : data.costStyle == .rank ? .ranking : .trend)
             BoardSpendDetail(vm: data.cost(config.periodOverride).only(config.spendSources), style: style, size: size)
+        case .resetCountdown:
+            BoardResetWidget(vm: data.quota(nil), size: size)
+        case .systemStatus:
+            BoardSystemWidget(config: config, live: data.live, size: size)
+        case .weather:
+            BoardWeatherWidget(live: data.live, now: data.now, size: size)
+        case .monthCalendar:
+            BoardCalendarWidget(now: data.now, size: size)
+        case .focusTimer:
+            BoardTimerWidget(id: widget.id, config: config, live: data.live, now: data.now, size: size)
         }
+    }
+}
+
+/// 贴边封面在不同宽窄的屏上怎么放。
+enum CoverFit: Equatable {
+    case none, flush, crop, inset
+    static func of(width: CGFloat, height: CGFloat, bleeds: Bool) -> Self {
+        guard bleeds, height > 0 else { return .none }
+        if width >= height { return .flush }
+        return width >= height * 0.88 ? .crop : .inset
     }
 }
 
@@ -408,6 +450,7 @@ private struct BoardPlayerWidget: View {
                 }
             }
             if active {
+                Swap(key: vm.title + "\n" + vm.artist, rise: 10) { VStack(alignment: .leading, spacing: compact ? 5 : T.Board.spacing) {
                 tx(vm.title, compact ? (size.height < 185 && config.showClock ? 34 : 40) : min(T.Size.trackTitle, size.width * 0.15), cjkTracking: -1)
                     .foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
@@ -421,6 +464,7 @@ private struct BoardPlayerWidget: View {
                 if !compact && config.showAlbum && !vm.album.isEmpty {
                     tx(vm.album, T.Size.album, bold: false).foregroundStyle(T.textOnCover).lineLimit(1)
                 }
+                } }
             } else {
                 tx(L("未在播放", "Nothing playing"), T.Size.name).foregroundStyle(T.text2)
             }
@@ -456,6 +500,7 @@ private struct BoardPlayerWidget: View {
 }
 
 private struct BoardLyricsWidget: View {
+    @Environment(\.motion) private var motion
     let config: WidgetConfig
     let data: BoardRenderData
     let size: CGSize
@@ -469,11 +514,13 @@ private struct BoardLyricsWidget: View {
                 tx(L("播放音乐后显示歌词", "Lyrics appear when music plays"), T.Size.meta, bold: false)
                     .foregroundStyle(T.text2).lineLimit(1).minimumScaleFactor(0.7)
             } else if config.displayMode == .spectrum
-                        || (config.displayMode == .followGlobal && (data.useBeat || vm.lyrics.isEmpty)) {
+                        || (config.displayMode == .followGlobal && (data.useBeat || (vm.lyrics.isEmpty && !vm.lyricsPending))) {
                 let bars = min(44, max(9, Int(size.width / 18)))
                 let height = min(220, size.height * 0.65)
                 if let spectrum = data.spectrum { LiveBeat(vm: vm, spectrum: spectrum, height: height, bars: bars) }
                 else { MiddleBeat(vm: vm, height: height, bars: bars) }
+            } else if vm.lyrics.isEmpty && vm.lyricsPending {
+                Color.clear
             } else if vm.lyrics.isEmpty {
                 tx(L("没有歌词", "No lyrics"), T.Size.meta, bold: false).foregroundStyle(T.text2)
             } else if classic {
@@ -498,17 +545,25 @@ private struct BoardLyricsWidget: View {
         let lead = min(T.Size.lyricCurrent, size.height * (compact ? 0.26 : 0.16))
         let other = min(T.Size.lyricOther, max(T.Size.meta, size.height * 0.105))
         return VStack(alignment: .leading, spacing: min(14, size.height * 0.03)) {
-            ForEach(offsets, id: \.self) { offset in
-                let index = current + offset
+            // 用歌词序号当身份：换句时每行往上挪一格，唱过的一边上移一边很快淡掉，不和升上来的那句叠在一起。
+            ForEach(offsets.map { current + $0 }, id: \.self) { index in
+                let offset = index - current
                 let line = vm.lyrics.indices.contains(index) ? vm.lyrics[index] : nil
-                tx(line?.text ?? " ", offset == 0 ? lead : other, bold: offset == 0, cjkTracking: -1)
-                    .foregroundStyle(T.text.opacity(offset == 0 ? 1 : abs(offset) == 1 ? 0.60 : 0.38))
-                    .lineLimit(1).minimumScaleFactor(0.58)
-                if offset == 0, showsTranslation, let translation = line?.translation {
-                    tx(translation, T.Size.meta, bold: false).foregroundStyle(T.textOnCover)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                Group {
+                    tx(line?.text ?? " ", offset == 0 ? lead : other, bold: offset == 0, cjkTracking: -1)
+                        .foregroundStyle(T.text.opacity(offset == 0 ? 1 : abs(offset) == 1 ? 0.60 : 0.38))
+                        .lineLimit(1).minimumScaleFactor(0.58)
+                    if offset == 0, showsTranslation, let translation = line?.translation {
+                        tx(translation, T.Size.meta, bold: false).foregroundStyle(T.textOnCover)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
                 }
+                .transition(motion == .full ? .asymmetric(
+                    insertion: .opacity.animation(Motion.title.lag(0.12)),
+                    removal: .offset(y: -lead).combined(with: .opacity.animation(Motion.leave.speed(1.6)))) : .identity)
             }
         }
+        // 只有两行时，下一句要穿过唱完那句的位置：等它淡掉再升，不叠字。
+        .animation(motion == .full ? Motion.lyric.lag(compact ? 0.1 : 0) : nil, value: current)
     }
 }

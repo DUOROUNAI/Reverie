@@ -146,13 +146,13 @@ enum Fixtures {
         vm.dayLabels = CostVM.labels(for: Array(20260919...20260925), period: .week)
         vm.providers = [
             .init(name: "Claude", models: [
-                .init(id: "opus55", name: "Opus 5.5", usd: 186.4 * k, tokens: 41_200_000, colors: (Color(hex: 0xFF5A36), Color(hex: 0xFF9A6E))),
-                .init(id: "sonnet5", name: "Sonnet 5", usd: 92.7 * k, tokens: 58_900_000, colors: (Color(hex: 0xFF9500), Color(hex: 0xFFC862))),
-                .init(id: "opus5", name: "Opus 5", usd: 78.3 * k, tokens: 21_600_000, colors: (Color(hex: 0xE0785A), Color(hex: 0xF4B299))),
-                .init(id: "fable51", name: "Fable 5.1", usd: 54.9 * k, tokens: 12_400_000, colors: (Color(hex: 0xFF2D6F), Color(hex: 0xFF7AA2))),
+                .init(id: "opus56", name: "Opus 5.6", usd: 186.4 * k, tokens: 41_200_000, colors: (Color(hex: 0xFF5A36), Color(hex: 0xFF9A6E))),
+                .init(id: "sonnet56", name: "Sonnet 5.6", usd: 92.7 * k, tokens: 58_900_000, colors: (Color(hex: 0xFF9500), Color(hex: 0xFFC862))),
+                .init(id: "opus55", name: "Opus 5.5", usd: 78.3 * k, tokens: 21_600_000, colors: (Color(hex: 0xE0785A), Color(hex: 0xF4B299))),
+                .init(id: "fable52", name: "Fable 5.2", usd: 54.9 * k, tokens: 12_400_000, colors: (Color(hex: 0xFF2D6F), Color(hex: 0xFF7AA2))),
             ], daily: [48 * k, 61 * k, 52 * k, 70 * k, 66 * k, 74 * k, 41.3 * k]),
             .init(name: "Codex", models: [
-                .init(id: "astra", name: "GPT-6 Astra", usd: 61.2 * k, tokens: 24_300_000, colors: (Color(hex: 0x2F7BFF), Color(hex: 0x64D2FF))),
+                .init(id: "astra", name: "GPT-6.3 Astra", usd: 61.2 * k, tokens: 24_300_000, colors: (Color(hex: 0x2F7BFF), Color(hex: 0x64D2FF))),
                 .init(id: "luna56", name: "GPT-5.6 Luna", usd: 17.8 * k, tokens: 9_100_000, colors: (Color(hex: 0x5E5CE6), Color(hex: 0xA5A3FF))),
                 .init(id: "luna6", name: "GPT-6 Luna", usd: 10.4 * k, tokens: 5_200_000, colors: (Color(hex: 0x1FCF94), Color(hex: 0x7CF2C8))),
                 .init(id: "other", name: L("其他", "Other"), usd: 6.9 * k, tokens: 3_800_000, colors: (Color(hex: 0x14B8C8), Color(hex: 0x7EE8F0))),
@@ -181,7 +181,7 @@ enum Fixtures {
         var vm = QuotaVM()
         vm.now = now
         vm.updatedMinutes = 2
-        vm.plans = ["Claude": "Max 20x", "Codex": "Pro", "Antigravity": "Ultra"]
+        vm.plans = ["Claude": "Ultra", "Codex": "Pro", "Antigravity": "Ultra"]
         let design = [claudeWeek, claudeFable, codexWeek, ag5h, agWeek]
         switch scene {
         case .quotaCN:
@@ -265,6 +265,16 @@ struct FixtureCoverArt: View {
 }
 
 enum FixtureRenderer {
+    /// REVERIE_WIDGETS="weather:0,0,2,2;focusTimer:2,0,1,1"：只画点名的积木（列,行,占几列,占几行），用来逐块看样子和拼宣传图。
+    private static func namedWidgets() -> [BoardWidget]? {
+        ProcessInfo.processInfo.environment["REVERIE_WIDGETS"]?.split(separator: ";").compactMap { item in
+            let parts = item.split(separator: ":"), n = parts.last?.split(separator: ",").compactMap { Int($0) } ?? []
+            guard parts.count == 2, n.count == 4, let kind = WidgetKind(rawValue: String(parts[0])) else { return nil }
+            return BoardWidget(id: String(item), kind: kind, surface: kind.defaultSurface,
+                               slot: GridSlot(col: n[0], row: n[1], colSpan: n[2], rowSpan: n[3]))
+        }
+    }
+
     /// 渲染一个场景到 PNG（2x），返回是否成功。
     @MainActor static func render(_ scene: FixtureScene, to path: String, size: CGSize = Stage.canvas,
                                   preset: BoardPreset = .auto, scale: CGFloat = 2) -> Bool {
@@ -283,6 +293,7 @@ enum FixtureRenderer {
         var page = layout.pages[index]
         // REVERIE_GRID_CLASSIC=1：带鱼屏官方页按网格积木画，用来和原版画法并排对照。
         if ProcessInfo.processInfo.environment["REVERIE_GRID_CLASSIC"] == "1" { page.trackMode = .grid }
+        if let widgets = namedWidgets() { page = BoardPage(id: "widgets", widgets: widgets) }
         let grid: MagneticGrid
         if scene == .quotaCN {
             grid = .standard(.ultrawide)
@@ -317,8 +328,8 @@ enum FixtureRenderer {
         } ?? BoardCanvas.classicSize
         let previewRole = env["REVERIE_STUDIO_PAGE"].flatMap(BoardPageRole.init(rawValue:)) ?? .cost
         settings.selectBoardPage(role: previewRole)
-        settings.claudePlanLabel = "Max 20x"
-        settings.codexPlanLabel = "Pro 20x"
+        settings.claudePlanLabel = "Ultra"
+        settings.codexPlanLabel = "Pro"
         settings.antigravityPlanLabel = "Ultra"
         settings.allowedSources = SourceFilterLogic.defaultAllowedSources(netease: SourceCatalog.neteaseBundleID)
         settings.lyricsTranslation = true
@@ -341,7 +352,9 @@ enum FixtureRenderer {
         app.displays = [.init(id: 2, uuid: "fixture-display", name: app.targetName!,
                               frame: CGRect(origin: .zero, size: settings.boardTargetSize ?? BoardCanvas.classicSize), isPrimary: false)]
         settings.targetDisplayUUID = "fixture-display"
+        if env["REVERIE_WELCOME"] == "0" { settings.finishWelcome() }
         app.remoteServer = RemoteServer(settings: settings)
+        if env["REVERIE_LOGIN_BLOCKED"] == "1" { app.autostartBlocked = true; app.autostartOn = false }
         var preview: BoardSettings?
         var selection: String?
         var addAt: GridSlot?
@@ -351,11 +364,19 @@ enum FixtureRenderer {
             var layout = draft.layout(for: profile)
             let index = layout.index(id: nil, fallback: previewRole)
             var page = layout.pages[index]
+            if let widgets = namedWidgets() { page.trackMode = .grid; page.widgets = widgets }
             // REVERIE_STUDIO_WIDGET=none 不选积木，下方显示积木盒；REVERIE_STUDIO_ADD_AT=列,行（从 1 数）再点亮一个空位。
             // REVERIE_STUDIO_EDIT=1 改一项选中积木的设置，让本页改走网格画法。
             let requested = env["REVERIE_STUDIO_WIDGET"]
             let kind = requested == "none" ? nil : requested.flatMap(WidgetKind.init(rawValue:))
                 ?? (previewRole == .cost ? .costDetail : (previewRole == .quota ? .quotaProvider : .musicLyrics))
+            // 点名的积木不在这一页时，本页只摆它一块，用来看它的设置项。
+            if let kind, !page.widgets.contains(where: { $0.kind == kind }) {
+                let span = layout.grid.span(for: .medium, kind: kind)
+                page.trackMode = .grid
+                page.widgets = [BoardWidget(id: kind.rawValue, kind: kind, surface: kind.defaultSurface,
+                                            slot: GridSlot(col: 0, row: 0, colSpan: span.columns, rowSpan: span.rows))]
+            }
             if let kind, let detail = page.widgets.firstIndex(where: { $0.kind == kind }) {
                 selection = page.widgets[detail].id
                 if env["REVERIE_STUDIO_EDIT"] == "1" {
@@ -377,7 +398,7 @@ enum FixtureRenderer {
         }
 
         let width: CGFloat = env["REVERIE_SETTINGS_MINIMUM"] == "1" ? 980 : 1160
-        let height: CGFloat = width == 980 ? 680 : 760
+        let height = env["REVERIE_SETTINGS_HEIGHT"].flatMap(Double.init).map { CGFloat($0) } ?? (width == 980 ? 680 : 760)
         let content = SettingsView(settings: settings, app: app, quota: QuotaStore(), cost: CostStore(),
                                    snapshot: true, preview: preview, initialSelection: selection,
                                    initialProvider: env["REVERIE_SETTINGS_PROVIDER"].flatMap(QuotaProvider.init(rawValue:)) ?? .deepseek,
@@ -420,8 +441,7 @@ enum FixtureRenderer {
                                            grid: MagneticGrid, canvas: CGSize) -> AnyView {
         if page.hasMusic { T.palette = T.palette.forMusic }
         let playing = Fixtures.music(scene)
-        var quota = Fixtures.quota(scene)
-        if page.role == .mixed { quota.cards += Fixtures.quota(.quotaCN).cards.filter { $0.id == "deepseek.balance" } }
+        let quota = Fixtures.quota(scene)
         let translation = scene == .musicTranslation || scene == .musicTranslationLyrics
         let data = BoardRenderData(now: Fixtures.now, music: playing, translate: translation, quota: { config in
             guard let config else { return quota }

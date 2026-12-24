@@ -10,6 +10,13 @@ final class NowPlayingStore: ObservableObject {
     @Published private(set) var palette: AlbumPalette = .neutral
     @Published private(set) var backdrop: CoverBackdrop?
     @Published private(set) var lyrics: [LyricLine] = []
+    @Published private(set) var lyricsPending = false
+    /// 画面上还是上一首的封面：换歌后先留着，新封面和配色备好再一起换，中间不闪空封面。
+    private var hold = CoverHold()
+    /// 已经拿到、正在取色的新封面。
+    private var incoming: NSImage?
+    /// 歌词查不到又没有明确结果时，最多空这么久就换成律动条。
+    static let lyricsWait: TimeInterval = 4
 
     private var reducer: PlaybackReducer
     private var identity: TrackIdentity?
@@ -93,13 +100,16 @@ final class NowPlayingStore: ObservableObject {
             vm.palette = palette
             vm.backdrop = backdrop
             vm.lyrics = lyrics
-            if !lyrics.isEmpty {
-                var idx = 0
-                for (i, l) in lyrics.enumerated() { if l.time <= vm.elapsed + 0.2 { idx = i } else { break } }
-                vm.currentLine = idx
-            }
+            vm.lyricsPending = lyricsPending
+            vm.currentLine = LyricClock.index(in: lyrics, elapsed: vm.elapsed)
         }
         return vm
+    }
+
+    /// 界面接下来要重画的歌词换句时刻；没在放、没歌词时为空。
+    func lyricSwitches(after now: Date) -> [Date] {
+        guard case .track(let t) = state, t.playing, !lyrics.isEmpty else { return [] }
+        return LyricClock.switches(in: lyrics, elapsed: t.currentElapsed(now: now.timeIntervalSince1970), rate: t.playbackRate, now: now)
     }
 
     // MARK: 操作（点击时再核对一次当前歌曲，避免控制到别的来源）
@@ -119,35 +129,61 @@ final class NowPlayingStore: ObservableObject {
         if case .track(let t) = r.state {
             if r.identityChanged || identity != t.identity {
                 identity = t.identity
-                artwork = nil
-                palette = .neutral
-                backdrop = nil
+                holdCover()
                 lyrics = []
+                lyricsPending = true
                 albumYear = nil
                 trackNo = nil
                 fetchResources(for: t)
+                let token = t.identity
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.lyricsWait) { [weak self] in
+                    if let self, self.identity == token, self.lyricsPending { self.lyricsPending = false }
+                }
             }
         } else if r.identityChanged {
             identity = nil
-            artwork = nil
-            palette = .neutral
-            backdrop = nil
+            clearCover()
             lyrics = []
+            lyricsPending = false
         }
         if let b64 = r.artworkBase64, let raw = Data(base64Encoded: b64), let img = NSImage(data: raw), identity != nil {
             // 系统给的是缩略图；高清图到了会覆盖它。
-            if artwork == nil || (artwork?.size.width ?? 0) < img.size.width { setArtwork(img) }
+            let current = incoming ?? (hold.isStale ? nil : artwork)
+            if current == nil || (current?.size.width ?? 0) < img.size.width { setArtwork(img) }
+        }
+    }
+
+    private func clearCover() {
+        artwork = nil
+        palette = .neutral
+        backdrop = nil
+        incoming = nil
+        hold.end()
+    }
+
+    /// 换歌：上一首的封面和背景先留在画面上，等新封面；到期还没来就换成空封面，来了还在取色就先换图。
+    private func holdCover() {
+        guard artwork != nil else { clearCover(); return }
+        incoming = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + hold.begin(at: ProcessInfo.processInfo.systemUptime)) { [weak self] in
+            guard let self, self.hold.isOver(at: ProcessInfo.processInfo.systemUptime) else { return }
+            guard let img = self.incoming else { self.clearCover(); return }
+            self.artwork = img
+            self.incoming = nil
+            self.hold.end()
         }
     }
 
     /// 封面色浓淡改了：用当前封面重做背景。
     func rebuildBackdrop() {
-        guard let img = artwork else { return }
+        guard let img = incoming ?? artwork else { return }
         scheduleArtwork(img, updatePalette: false)
     }
 
+    /// 画面上没有封面就先显示；已有封面（上一首的，或这首的小图）等新图的配色和背景算好，一起换。
     private func setArtwork(_ img: NSImage) {
-        artwork = img
+        incoming = img
+        if artwork == nil { artwork = img }
         scheduleArtwork(img, updatePalette: true)
     }
 
@@ -159,8 +195,13 @@ final class NowPlayingStore: ObservableObject {
             let p = updatePalette ? AlbumPaletteExtractor.extract(img) ?? .neutral : nil
             let b = CoverBackdrop.make(from: img)
             DispatchQueue.main.async {
-                guard let self, self.identity == token, self.artwork === img else { return }
-                if let p { self.palette = p }
+                guard let self, self.identity == token, (self.incoming ?? self.artwork) === img else { return }
+                if let p {
+                    if self.artwork !== img { self.artwork = img }
+                    self.incoming = nil
+                    self.hold.end()
+                    self.palette = p
+                }
                 if self.backdropGeneration == generation { self.backdrop = b }
             }
         }
@@ -169,14 +210,21 @@ final class NowPlayingStore: ObservableObject {
     private func fetchResources(for t: TrackState) {
         let token = t.identity
         NeteaseService.match(title: t.title, artist: t.artist) { [weak self] m in
-            guard let m else { return }
+            guard let m else {
+                DispatchQueue.main.async { if self?.identity == token { self?.lyricsPending = false } }
+                return
+            }
             DispatchQueue.main.async {
                 guard let self, self.identity == token else { return }
                 self.albumYear = m.year
                 self.trackNo = m.trackNo
             }
             NeteaseService.lyrics(id: m.id) { lines in
-                DispatchQueue.main.async { if self?.identity == token { self?.lyrics = lines } }
+                DispatchQueue.main.async {
+                    guard let self, self.identity == token else { return }
+                    self.lyrics = lines
+                    self.lyricsPending = false
+                }
             }
             if let url = m.picURL {
                 NeteaseService.image(url) { img in

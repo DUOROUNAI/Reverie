@@ -6,6 +6,9 @@ func runSpendScanTests() {
     try! testOrcaSpendRoots()
     try! testSeparateSpendFolders()
     try! testGrowingSpendCopies()
+    try! testLegacyCopyStateRebuilds()
+    try! testComparisonRaceNotCached()
+    try! testComparisonRestoreNotCached()
     print("SpendScanTests passed")
 }
 
@@ -295,4 +298,110 @@ private func testDetachedThirdCopy() throws {
     expectTrue(resumed.incompleteRoots.isEmpty, "no pending fork after reconnect")
     expectFalse(scan(resumed.cache).dirty, "steady scan clean after reconnect")
     check(scan(.init()), "same result as cold scan")
+}
+
+private func legacyLine(_ id: Int, _ stamp: String) -> Data {
+    Data((#"{"timestamp":"\#(stamp)","message":{"id":"\#(id)","model":"claude-opus-5-5","usage":{"input_tokens":250000}}}"# + "\n").utf8)
+}
+
+/// 12-17 版本留下的两个相同副本：B 无 cuts/retryCopies，旧缓存版本号不能再被接受，否则移除 A 后金额变 0。
+private func testLegacyCopyStateRebuilds() throws {
+    let fm = FileManager.default
+    let home = fm.temporaryDirectory.appendingPathComponent("legacy-copies-\(UUID())")
+    defer { try? fm.removeItem(at: home) }
+    let now = Date()
+    let stamp = ISO8601DateFormatter().string(from: now)
+    for name in ["a", "b"] {
+        let dir = home.appendingPathComponent(name + "/projects")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        try legacyLine(1, stamp).write(to: dir.appendingPathComponent("copy.jsonl"))
+    }
+    func folders(_ names: [String]) -> [SpendFolder] {
+        names.map { SpendFolder(provider: .claude, path: home.appendingPathComponent($0).path) }
+    }
+    func scan(_ cache: CostStore.Cache, _ names: [String]) -> CostStore.ScanResult {
+        CostStore.scan(from: cache, home: home.path, now: now, folders: folders(names), dynamicPrices: [:])
+    }
+    func today(_ r: CostStore.ScanResult) -> Double { CostStore.publication(r.cache, period: .week, now: now).totals.today }
+    func legacyCache() -> CostStore.Cache {
+        var legacy = scan(.init(), ["a", "b"]).cache
+        for key in legacy.files.keys {
+            legacy.files[key]?.spend.cuts = nil
+            legacy.files[key]?.spend.retryCopies = nil
+        }
+        legacy.version = 3
+        return legacy
+    }
+    // 版本 3 旧缓存直接交给正式入口，首次扫描只保留 B。
+    let first = scan(legacyCache(), ["b"])
+    expectEqual(today(first), 1, "legacy cache with only B published through scan")
+    expectEqual(today(scan(first.cache, ["b"])), 1, "steady scan after rebuild keeps the charge")
+    // 缓存里只剩 B 且 credited=[]（金额已错成 0）：扫描后恢复。
+    var broken = legacyCache()
+    for key in broken.files.keys where key.contains("/a/") { broken.files[key] = nil }
+    for key in broken.files.keys { broken.files[key]?.spend.credited = [] }
+    expectEqual(broken.files.count, 1, "only B remains in broken cache")
+    expectEqual(today(scan(broken, ["b"])), 1, "zeroed legacy charge recovers to one charge")
+}
+
+/// 比较期间 A 被改写：错误扣减不能绑到 A 的旧摘要上，A 恢复后必须重新算。
+private func testComparisonRaceNotCached() throws {
+    let fm = FileManager.default
+    let home = fm.temporaryDirectory.appendingPathComponent("race-copies-\(UUID())").resolvingSymlinksInPath()
+    defer { try? fm.removeItem(at: home) }
+    let now = Date()
+    let stamp = ISO8601DateFormatter().string(from: now)
+    let a = home.appendingPathComponent("a/projects/copy.jsonl"), b = home.appendingPathComponent("b/projects/copy.jsonl")
+    for (url, id) in [(a, 1), (b, 2)] {
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try legacyLine(id, stamp).write(to: url)
+    }
+    let folders = ["a", "b"].map { SpendFolder(provider: .claude, path: home.appendingPathComponent($0).path) }
+    func scan(_ cache: CostStore.Cache, hook: @escaping (URL) -> Void = { _ in }) -> CostStore.ScanResult {
+        CostStore.scan(from: cache, home: home.path, now: now, folders: folders, dynamicPrices: [:], beforeJSONLCommit: hook)
+    }
+    func today(_ r: CostStore.ScanResult) -> Double { CostStore.publication(r.cache, period: .week, now: now).totals.today }
+    var hit = false
+    let raced = scan(.init()) { url in
+        guard url.path.hasSuffix("/b/projects/copy.jsonl"), !hit else { return }
+        hit = true
+        try! legacyLine(2, stamp).write(to: a)
+    }
+    expectTrue(hit, "race hook fired")
+    try legacyLine(1, stamp).write(to: a)
+    try fm.setAttributes([.modificationDate: now.addingTimeInterval(60)], ofItemAtPath: a.path)
+    expectEqual(today(scan(raced.cache)), 2, "wrong shared-prefix cut from a mid-scan rewrite is not reused")
+}
+
+/// 比较读完 A 之后、A 被恢复成快照内容：比较读到的是 [2]，摘要必须在同一次读取里核对，不能事后重开文件。
+private func testComparisonRestoreNotCached() throws {
+    let fm = FileManager.default
+    let home = fm.temporaryDirectory.appendingPathComponent("restore-copies-\(UUID())").resolvingSymlinksInPath()
+    defer { try? fm.removeItem(at: home); JSONLReader.afterSharedPrefixRead = nil }
+    let now = Date()
+    let stamp = ISO8601DateFormatter().string(from: now)
+    let a = home.appendingPathComponent("a/projects/copy.jsonl"), b = home.appendingPathComponent("b/projects/copy.jsonl")
+    for (url, id) in [(a, 1), (b, 2)] {
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try legacyLine(id, stamp).write(to: url)
+    }
+    let folders = ["a", "b"].map { SpendFolder(provider: .claude, path: home.appendingPathComponent($0).path) }
+    func scan(_ cache: CostStore.Cache, hook: @escaping (URL) -> Void = { _ in }) -> CostStore.ScanResult {
+        CostStore.scan(from: cache, home: home.path, now: now, folders: folders, dynamicPrices: [:], beforeJSONLCommit: hook)
+    }
+    func today(_ r: CostStore.ScanResult) -> Double { CostStore.publication(r.cache, period: .week, now: now).totals.today }
+    var rewritten = false, restored = false
+    let raced = scan(.init()) { url in
+        guard url.path.hasSuffix("/b/projects/copy.jsonl"), !rewritten else { return }
+        rewritten = true
+        try! legacyLine(2, stamp).write(to: a)
+        JSONLReader.afterSharedPrefixRead = {
+            guard !restored else { return }
+            restored = true
+            try! legacyLine(1, stamp).write(to: a)
+        }
+    }
+    JSONLReader.afterSharedPrefixRead = nil
+    expectTrue(rewritten && restored, "rewrite and restore hooks fired")
+    expectEqual(today(scan(raced.cache)), 2, "comparison that read rewritten bytes is not cached even if restored before any reopen")
 }

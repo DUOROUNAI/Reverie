@@ -26,6 +26,9 @@ struct StudioWidgetBox: View {
     let target: GridSlot?
     let empty: Bool
     let add: (WidgetKind) -> Void
+    /// 拖着一块积木：指针在窗口里的位置；松手时 `drop`。
+    let drag: (WidgetKind, CGPoint) -> Void
+    let drop: (WidgetKind, CGPoint) -> Void
     @Environment(\.settingsTheme) private var theme
     @Environment(\.displayScale) private var displayScale
 
@@ -40,12 +43,15 @@ struct StudioWidgetBox: View {
             HStack(spacing: 10) {
                 Text(L("积木盒", "Widgets")).font(settingsFont(16, 680)).foregroundStyle(theme.text)
                     .accessibilityAddTraits(.isHeader)
-                Text(hint).font(settingsFont(13)).foregroundStyle(target == nil ? theme.text2 : theme.accentText).lineLimit(1)
+                if let hint { Text(hint).font(settingsFont(13)).foregroundStyle(target == nil ? theme.text2 : theme.accentText).lineLimit(1) }
                 Spacer(minLength: 0)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 132, maximum: 180), spacing: 10)], alignment: .leading, spacing: 10) {
                 ForEach(WidgetKind.allCases) { kind in
-                    StudioWidgetTile(kind: kind, thumb: thumb(kind)) { add(kind) }
+                    StudioWidgetTile(kind: kind, thumb: Self.thumb(kind, settings: settings, quota: quota, scale: displayScale)) { add(kind) }
+                        .simultaneousGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                            .onChanged { drag(kind, $0.location) }
+                            .onEnded { drop(kind, $0.location) })
                 }
             }
         }
@@ -53,18 +59,16 @@ struct StudioWidgetBox: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    private var hint: String {
+    private var hint: String? {
         if let target {
             return L("放到第 \(target.col + 1) 列第 \(target.row + 1) 行", "Goes to column \(target.col + 1), row \(target.row + 1)")
         }
-        return empty
-            ? L("这一页还是空的，点一块放进来", "This page is empty. Pick one to start")
-            : L("点一块放进空位；也可以先在上面空位点「＋」，点画面上的积木就能改它", "Pick one for the next free spot, or click ＋ on an empty cell first. Click a widget above to edit it")
+        return empty ? L("这一页还是空的，点一块或拖一块进来", "This page is empty. Click or drag one in") : nil
     }
 
     /// 每种积木按它在副屏上常见的比例出图，缩略后仍是真画法。
-    private func thumb(_ kind: WidgetKind) -> some View {
-        let source = Self.source(kind)
+    static func thumb(_ kind: WidgetKind, settings: SettingsStore, quota: QuotaStore, scale: CGFloat) -> some View {
+        let source = source(kind)
         let box = CGSize(width: 132, height: 68)
         let fit = min(box.width / source.width, box.height / source.height)
         let display = CGSize(width: (source.width * fit).rounded(), height: (source.height * fit).rounded())
@@ -75,7 +79,7 @@ struct StudioWidgetBox: View {
                                                    slot: GridSlot(col: 0, row: 0, colSpan: 1, rowSpan: 1))])
         return StudioPreviewImage(
             appearance: StudioStage.palette(settings, music: music), page: page, grid: grid, source: source,
-            display: display, scale: displayScale, settingsKey: settings.renderKey,
+            display: display, scale: scale, settingsKey: settings.renderKey,
             settings: StudioStage.options(settings, quota)
         ) {
             GridBoardView(page: page, engine: MagneticGridEngine(grid: grid, canvas: source),
@@ -95,6 +99,10 @@ struct StudioWidgetBox: View {
         case .quotaProvider: CGSize(width: 680, height: 504)
         case .costOverview: CGSize(width: 500, height: 504)
         case .costDetail: CGSize(width: 1000, height: 504)
+        case .resetCountdown: CGSize(width: 520, height: 256)
+        case .systemStatus: CGSize(width: 400, height: 256)
+        case .weather: CGSize(width: 320, height: 256)
+        case .monthCalendar, .focusTimer: CGSize(width: 480, height: 480)
         }
     }
 }

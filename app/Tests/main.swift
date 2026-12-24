@@ -20,5 +20,6 @@ runMemoryWatchLogTests()
 runL10nTests()
 
 runBoardModelTests()
+runDeskWidgetTests()
 runSettingsThemeTests()
 runRefreshSafetyTests()

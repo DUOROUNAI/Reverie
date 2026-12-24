@@ -101,5 +101,28 @@ struct StudioDraftModel {
         return grid.canPlace(slot, in: widgets, ignoring: widget.id) ? slot : widget.slot
     }
 
+    /// 从积木盒拖进画面：以指针为中心放中号；放不下就在两格内找位置，再不行放进指针所在的那个空格。
+    static func landing(_ kind: WidgetKind, at point: CGPoint, engine: MagneticGridEngine, widgets: [BoardWidget]) -> GridSlot? {
+        guard CGRect(origin: .zero, size: engine.canvas).contains(point) else { return nil }
+        let grid = engine.grid
+        let span = grid.span(for: .medium, kind: kind)
+        let size = engine.frame(GridSlot(col: 0, row: 0, colSpan: span.columns, rowSpan: span.rows)).size
+        var slot = engine.snap(origin: CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2),
+                               keeping: GridSlot(col: 0, row: 0, colSpan: span.columns, rowSpan: span.rows))
+        slot.col = min(grid.columns - slot.colSpan, max(0, slot.col))
+        slot.row = min(grid.rows - slot.rowSpan, max(0, slot.row))
+        if let near = grid.nearest(slot, in: widgets) {
+            let dx = near.col - slot.col, dy = near.row - slot.row
+            if dx * dx + dy * dy <= 4 { return near }
+        }
+        for row in 0..<grid.rows {
+            for col in 0..<grid.columns {
+                let unit = GridSlot(col: col, row: row, colSpan: 1, rowSpan: 1)
+                if engine.frame(unit).contains(point), grid.canPlace(unit, in: widgets) { return unit }
+            }
+        }
+        return nil
+    }
+
     enum Axis { case horizontal, vertical }
 }

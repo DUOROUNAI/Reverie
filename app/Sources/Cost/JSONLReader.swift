@@ -392,27 +392,49 @@ enum JSONLReader {
 }
 
 extension JSONLReader {
+    /// 仅测试可注入：两个文件读完、返回结果之前触发。默认不做任何事。
+    nonisolated(unsafe) static var afterSharedPrefixRead: (() -> Void)?
+
     /// 仅同名跨根会话走这里。两个副本都续写时，只认最后一条逐字节相同的完整行。
-    static func sharedPrefix(_ left: URL, _ right: URL, through end: Int) -> Int? {
+    /// 同一次读取里分别算两个文件各自已解析区间（0..<parsed）的 SHA-256，与各自快照摘要不一致就返回 nil；
+    /// 没有摘要的旧快照不核验。比较与核验读的是同一份字节，不再事后重新打开文件。
+    static func sharedPrefix(_ left: URL, parsed leftParsed: Int, digest leftDigest: Data?,
+                             _ right: URL, parsed rightParsed: Int, digest rightDigest: Data?) -> Int? {
         guard let a = try? FileHandle(forReadingFrom: left) else { return nil }
         defer { try? a.close() }
         guard let b = try? FileHandle(forReadingFrom: right) else { return nil }
         defer { try? b.close() }
-        var offset = 0, boundary = 0
+        let overlap = min(leftParsed, rightParsed), total = max(leftParsed, rightParsed)
+        var leftHash = SHA256(), rightHash = SHA256()
+        var offset = 0, boundary = 0, matching = true
         do {
-            while offset < end {
-                let matches = try autoreleasepool { () throws -> Bool in
-                    let n = min(chunkSize, end - offset)
-                    guard let x = try a.read(upToCount: n), let y = try b.read(upToCount: n),
-                          x.count == n, y.count == n else { throw CocoaError(.fileReadUnknown) }
-                    let length = x == y ? n : (0..<n).first { x[$0] != y[$0] } ?? n
-                    if let i = x.prefix(length).lastIndex(of: 10) { boundary = offset + i + 1 }
-                    offset += n
-                    return length == n
+            while offset < total {
+                try autoreleasepool {
+                    let nl = max(0, min(chunkSize, leftParsed - offset)), nr = max(0, min(chunkSize, rightParsed - offset))
+                    var x = Data(), y = Data()
+                    if nl > 0 {
+                        guard let d = try a.read(upToCount: nl), d.count == nl else { throw CocoaError(.fileReadUnknown) }
+                        x = d
+                        leftHash.update(data: d)
+                    }
+                    if nr > 0 {
+                        guard let d = try b.read(upToCount: nr), d.count == nr else { throw CocoaError(.fileReadUnknown) }
+                        y = d
+                        rightHash.update(data: d)
+                    }
+                    if matching, offset < overlap {
+                        let n = min(nl, nr)
+                        let length = x.prefix(n) == y.prefix(n) ? n : (0..<n).first { x[x.startIndex + $0] != y[y.startIndex + $0] } ?? n
+                        if let i = x.prefix(length).lastIndex(of: 10) { boundary = offset + (i - x.startIndex) + 1 }
+                        if length != n { matching = false }
+                    }
+                    offset += max(nl, nr)
                 }
-                if !matches { break }
             }
-            return boundary
         } catch { return nil }
+        afterSharedPrefixRead?()
+        if let d = leftDigest, Data(leftHash.finalize()) != d { return nil }
+        if let d = rightDigest, Data(rightHash.finalize()) != d { return nil }
+        return boundary
     }
 }

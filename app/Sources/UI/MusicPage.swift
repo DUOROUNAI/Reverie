@@ -13,6 +13,7 @@ struct MusicPage: View {
     /// 真实频谱（每根条 0…1）；nil = 出图用的示意律动。
     /// 实机传正在听的频谱；出图时为 nil，律动条按时间画示意。
     var spectrum: AudioSpectrum? = nil
+    @Environment(\.motion) private var motion
 
     var body: some View {
         switch vm.phase {
@@ -41,20 +42,24 @@ struct MusicPage: View {
             MusicInfoColumn(vm: vm, actions: actions, showTranslation: showTranslation)
                 .frame(width: 640, height: 528 - 44 - 40, alignment: .topLeading)
                 .padding(.leading, 584).padding(.top, 44)
-            Group {
-                if vm.lyrics.isEmpty || showBeat {
+            Swap(key: MusicRightContent(vm, beat: showBeat), alignment: .leading) {
+                switch MusicRightContent(vm, beat: showBeat) {
+                case .waiting:
+                    Color.clear
+                case .beat:
                     if let spectrum {
                         LiveBeat(vm: vm, spectrum: spectrum)
                     } else {
                         MiddleBeat(vm: vm, height: 220, bars: 44)
                     }
-                } else {
+                case .lyrics:
                     MusicLyricColumn(vm: vm, showTranslation: showTranslation)
                 }
             }
             .frame(width: 960, height: 528, alignment: .leading)
             .padding(.leading, 1304)
             .opacity(vm.playing ? 1 : 0.6)
+            .animation(motion == .still ? nil : Motion.toggle, value: vm.playing)
             HoverNav(active: 0, onSelect: onSelectPage)
         }
         .frame(width: Stage.canvas.width, height: Stage.canvas.height)
@@ -74,6 +79,15 @@ struct MusicPage: View {
             HoverNav(active: 0, onSelect: onSelectPage)
         }
         .frame(width: Stage.canvas.width, height: Stage.canvas.height)
+    }
+}
+
+/// 音乐页右边现在放什么。刚换歌、歌词还没查回来时先空着，不让律动条闪一下又换成歌词。
+enum MusicRightContent: Hashable {
+    case waiting, beat, lyrics(TrackIdentity?)
+
+    init(_ vm: MusicVM, beat: Bool) {
+        self = beat ? .beat : !vm.lyrics.isEmpty ? .lyrics(vm.identity) : vm.lyricsPending ? .waiting : .beat
     }
 }
 
@@ -181,7 +195,7 @@ struct MusicInfoColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showClock { ClockLabel(now: vm.now) }
-            VStack(alignment: .leading, spacing: 4) {
+            Swap(key: vm.title + "\n" + vm.artist, rise: 14) { VStack(alignment: .leading, spacing: 4) {
                 // 方圆体的英文偏宽，英文字距收一点；放不下就缩字，不折行。
                 tx(vm.title, T.Size.trackTitle, cjkTracking: -2, latinTracking: -1.2)
                     .foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.5)
@@ -189,7 +203,7 @@ struct MusicInfoColumn: View {
                 if showAlbum && !vm.album.isEmpty {
                     tx(vm.album, T.Size.album, bold: false).foregroundStyle(T.textOnCover.opacity(0.8)).lineLimit(1)
                 }
-            }
+            } }
             .padding(.top, 16)
             Spacer(minLength: 12)
             ProgressBar(vm: vm, height: 10)
@@ -216,38 +230,79 @@ struct MusicInfoColumn: View {
     }
 }
 
-/// 音乐页右边五行歌词：固定行高、偏移居中（不用 ScrollView，离屏快照才画得出来）。原版页和网格积木（2 行高）共用。
+/// 音乐页右边五行歌词：每行按「离当前句几行」定位置（不用 ScrollView，离屏快照才画得出来）。原版页和网格积木（2 行高）共用。
+/// 换句时整列往上滚一行：下一句放大变亮成当前句，刚唱完的缩回去；下面的行依次晚一点跟上。
 struct MusicLyricColumn: View {
     let vm: MusicVM
     var showTranslation = false
+    @Environment(\.motion) private var motion
 
     var body: some View {
         let idx = vm.currentLine ?? 0
-        let lines = (-2...2).map { d -> (Int, String?) in
-            let i = idx + d
-            return (d, vm.lyrics.indices.contains(i) ? vm.lyrics[i].text : nil)
-        }
-        let translation = showTranslation && vm.lyrics.indices.contains(idx) ? vm.lyrics[idx].translation : nil
-        return VStack(alignment: .leading, spacing: 0) {
-            ForEach(lines, id: \.0) { d, text in
-                if d == 0 {
-                    VStack(alignment: .leading, spacing: 14) {
-                        tx(text ?? "", T.Size.lyricCurrent, cjkTracking: -1).foregroundStyle(T.text)
-                            .lineLimit(1).minimumScaleFactor(0.55)
-                            .shadow(color: vm.palette.glow.opacity(0.35), radius: 16)
-                        if let translation {
-                            tx(translation, T.Size.lyricTranslation, bold: false).foregroundStyle(T.textOnCover).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                    }
-                    .frame(height: translation == nil ? 126 : 170, alignment: .leading)
-                } else if translation == nil || abs(d) == 1 {
-                    tx(text ?? "", T.Size.lyricOther, bold: false).foregroundStyle(T.text.opacity(abs(d) == 1 ? 0.45 : 0.22))
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(height: 88, alignment: .leading)
-                }
+        let translated = translation(idx) != nil
+        let range = max(0, idx - 3)...max(0, min(vm.lyrics.count - 1, idx + 3))
+        ZStack(alignment: .leading) {
+            ForEach(Array(range), id: \.self) { i in
+                let d = i - idx
+                LyricRow(text: vm.lyrics.indices.contains(i) ? vm.lyrics[i].text : "", translation: translation(i),
+                         distance: d, reach: translated ? 1 : 2, glow: vm.palette.glow)
+                    .offset(y: Self.offset(d, half: translated ? 85 : 63))
+                    .animation(motion == .full ? Motion.lyric.lag(Double(max(0, d)) * 0.035) : nil, value: idx)
             }
         }
         .frame(maxHeight: .infinity)
-        .animation(.easeInOut(duration: 0.35), value: idx)
+    }
+
+    private func translation(_ i: Int) -> String? {
+        showTranslation && vm.lyrics.indices.contains(i) ? vm.lyrics[i].translation : nil
+    }
+
+    /// 当前句占 126 高（带翻译 170），其余每行 88。
+    private static func offset(_ d: Int, half: CGFloat) -> CGFloat {
+        d == 0 ? 0 : CGFloat(d.signum()) * (half + 44 + CGFloat(abs(d) - 1) * 88)
+    }
+}
+
+/// 一行歌词的两种样子叠在一起：当前句（大、粗）和其他句（小、细、淡），换句时一边缩放一边交替，停下来只画一种。
+private struct LyricRow: View {
+    let text: String
+    let translation: String?
+    let distance: Int
+    let reach: Int
+    let glow: Color
+    private static let ratio = T.Size.lyricCurrent / T.Size.lyricOther
+    /// 大小两份字各自的宽。粗字比细字宽，交替时按宽度对齐，每个字才叠得准、没有重影。
+    @SwiftUI.State private var wide: CGFloat = 0
+    @SwiftUI.State private var narrow: CGFloat = 0
+
+    var body: some View {
+        let current = distance == 0
+        let stretch = wide > 0 && narrow > 0 ? wide / narrow : Self.ratio
+        // 带翻译时大字那一行比整块的中线高这么多；小字跟着挪，交替时两份字不错位。
+        let shift: CGFloat = translation == nil ? 0 : 27
+        ZStack(alignment: .leading) {
+            if abs(distance) <= 1 {
+                VStack(alignment: .leading, spacing: 14) {
+                    tx(text, T.Size.lyricCurrent, cjkTracking: -1).foregroundStyle(T.text)
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+                        .shadow(color: glow.opacity(0.35), radius: 16)
+                    if let translation {
+                        tx(translation, T.Size.lyricTranslation, bold: false).foregroundStyle(T.textOnCover).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+                .frame(height: translation == nil ? 126 : 170, alignment: .leading)
+                .scaleEffect(x: current ? 1 : 1 / stretch, y: current ? 1 : 1 / Self.ratio, anchor: .leading)
+                .offset(y: current ? 0 : shift / Self.ratio)
+                .opacity(current ? 1 : 0)
+            }
+            tx(text, T.Size.lyricOther, bold: false)
+                .foregroundStyle(T.text.opacity(current || abs(distance) > reach ? 0 : abs(distance) == 1 ? 0.45 : 0.22))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { narrow = $0 }
+                .frame(height: 88, alignment: .leading)
+                .scaleEffect(x: current ? stretch : 1, y: current ? Self.ratio : 1, anchor: .leading)
+                .offset(y: current ? -shift : 0)
+        }
     }
 }

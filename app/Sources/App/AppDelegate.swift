@@ -148,7 +148,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.$targetDisplayUUID.dropFirst().sink { [weak self] _ in DispatchQueue.main.async { self?.refreshTarget() } }.store(in: &bag)
         remote = RemoteStateBridge(settings: settings, music: music, quota: quota, cost: cost)
         app.remoteServer = remote?.server
+        settings.$weatherPlace.sink { WeatherStore.shared.use($0) }.store(in: &bag)
+        settings.$autoCheckUpdates.sink { UpdateChecker.shared.setAutomatic($0) }.store(in: &bag)
+        app.loginItemChecked = { [weak self] blocked in if !blocked { self?.settings.loginNoticeSeen = false } }
+        app.refreshSystemState()
         if env["REVERIE_SETTINGS"] != nil { openSettings() }
+        else if settings.needsWelcome { settings.markWelcomeShown(); openBoardStudio() }
         let t = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.checkMemory() }
         RunLoop.main.add(t, forMode: .common)       // 菜单开着时也照样量
         memoryTimer = t
@@ -197,7 +202,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         evictor?.stop()
     }
 
+    /// 从系统设置改完登录项或授权回来，设置页马上跟上。
+    func applicationDidBecomeActive(_ notification: Notification) { app.refreshSystemState() }
+
     // MARK: 窗口状态
+
+    /// 副屏拔掉后面板只是藏起来，页面还在：电脑状态和天气跟着停，接回来再继续。
+    private func setFeeds(onScreen: Bool) {
+        MainActor.assumeIsolated {
+            SystemMonitor.shared.onScreen = onScreen
+            WeatherStore.shared.onScreen = onScreen
+        }
+    }
 
     private func send(_ e: WindowEvent) {
         for a in machine.handle(e) {
@@ -206,8 +222,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 panel.setFrame(frame, display: true)
                 panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
                 panel.orderFrontRegardless()
+                setFeeds(onScreen: true)
             case .hide:
                 panel.orderOut(nil)
+                setFeeds(onScreen: false)
             case .status(let s):
                 app.status = s
                 updateStatusIcon()
@@ -448,6 +466,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(makeMenuItem(L("Antigravity 需要重新登录…", "Antigravity: sign in again…"),
                                       symbol: "person.crop.circle.badge.exclamationmark", action: #selector(loginAntigravity)))
         }
+        if app.autostartBlocked, !settings.loginNoticeSeen {
+            menu.addItem(makeMenuItem(L("开机启动被系统关掉了，去打开…", "Launch at login is off in System Settings…"),
+                                      symbol: "power.circle", action: #selector(openLoginItems)))
+        }
         if !menu.items.isEmpty { menu.addItem(.separator()) }
 
         // 第一组：副屏页面切换
@@ -470,6 +492,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // 第三组：应用设置与退出（统一图标列并置于底部，避免「设置」孤立夹在中间）
         menu.addItem(.separator())
+        if let version = UpdateChecker.shared.newVersion {
+            menu.addItem(makeMenuItem(L("有新版本 \(version)…", "Version \(version) is available…"), symbol: "arrow.down.circle", action: #selector(openUpdatePage)))
+        }
         menu.addItem(makeMenuItem(L("设置…", "Settings…"), symbol: "gearshape", action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(makeMenuItem(L("退出 Reverie", "Quit Reverie"), symbol: "power", action: #selector(quit), keyEquivalent: "q"))
     }
@@ -484,6 +509,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if animated {
             withAnimation(.easeOut(duration: 0.25)) { settings.selectBoardPage(next, in: layout) }
         } else {
+            MotionGate.hush()       // 键盘翻页求快：不淡入，也不放进页动画
             settings.selectBoardPage(next, in: layout)
         }
     }
@@ -525,6 +551,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openSettings() { settingsWindow.show(settings: settings, app: app, quota: quota, cost: cost) }
     @objc private func openBoardStudio() { settingsWindow.show(settings: settings, app: app, quota: quota, cost: cost, pane: .studio) }
     @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func openLoginItems() { settings.loginNoticeSeen = true; Autostart.openSystemSettings() }
+    @MainActor @objc private func openUpdatePage() { UpdateChecker.shared.openPage() }
     @objc private func loginClaude() { if LoginLauncher.open(.claude) { quota.refreshSoon() } }
     @objc private func loginAntigravity() { if LoginLauncher.open(.antigravity) { quota.refreshSoon() } }
     @objc private func loginCodex() { if LoginLauncher.open(.codex) { quota.refreshSoon() } }

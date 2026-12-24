@@ -60,8 +60,10 @@ struct CostRingHero: View {
         ZStack {
             CostTotalRing(providers: vm.providers, radius: 160 * scale, line: 44 * scale)
             VStack(spacing: 2 * scale) {
-                num(Money.bare(vm.total), T.Size.costTotal * scale, weight: .heavy).foregroundStyle(costLeadStyle(vm))
-                    .lineLimit(1).minimumScaleFactor(0.6).frame(width: 250 * scale)
+                RollingValue(value: vm.total) { v in
+                    num(Money.bare(v, goal: vm.total), T.Size.costTotal * scale, weight: .heavy).foregroundStyle(costLeadStyle(vm))
+                        .lineLimit(1).minimumScaleFactor(0.6).frame(width: 250 * scale)
+                }
                 tx(vm.periodName, T.Size.railLabel * scale, bold: false).foregroundStyle(T.text2)
             }
         }
@@ -87,6 +89,7 @@ struct CostTotalRing: View {
     let providers: [CostVM.Provider]
     let radius: CGFloat
     let line: CGFloat
+    @Environment(\.motion) private var motion
 
     var body: some View {
         let act = providers.filter { !$0.isZero }
@@ -103,12 +106,18 @@ struct CostTotalRing: View {
                 Circle().stroke(costFill(act[0].colors), lineWidth: line)
                     .shadow(color: act[0].colors.0.opacity(0.4), radius: 9)
             } else {
-                ForEach(Array(act.enumerated()), id: \.offset) { i, p in
-                    Circle().trim(from: starts[i], to: starts[i] + lens[i])
-                        .stroke(costFill(p.colors), style: StrokeStyle(lineWidth: line, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .shadow(color: p.colors.0.opacity(0.4), radius: 9)
+                // 进页时从 12 点顺时针扫一圈，扫到哪家画到哪家；换周期时各段滑到新的占比。
+                RollingValue(value: 1) { head in
+                    // 还没扫到的段先藏着，不能中途才插进来：滚动途中插入的视图不会显示。
+                    ForEach(Array(act.enumerated()), id: \.offset) { i, p in
+                        Circle().trim(from: starts[i], to: max(starts[i], min(starts[i] + lens[i], head)))
+                            .stroke(costFill(p.colors), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .shadow(color: p.colors.0.opacity(0.4), radius: 9)
+                            .opacity(head > starts[i] ? 1 : 0)
+                    }
                 }
+                .animation(motion == .full ? Motion.value : nil, value: lens)
             }
         }
         .frame(width: radius * 2, height: radius * 2)
@@ -127,9 +136,21 @@ private struct CostColumn: View {
             HStack(alignment: .firstTextBaseline) {
                 num(p.name, T.Size.provider, weight: .heavy).foregroundStyle(p.isZero ? T.text2 : T.text).lineLimit(1)
                 Spacer(minLength: 12)
-                costMoney(p.total, T.Size.bigNumber).foregroundStyle(costProviderStyle(p)).fixedSize()
+                RollingValue(value: p.total) { v in
+                    costMoney(v, T.Size.bigNumber, goal: p.total).foregroundStyle(costProviderStyle(p)).fixedSize()
+                }
             }
             .frame(height: 68)
+            Swap(key: labels) { breakdown }
+        }
+        .padding(.top, 30).padding(.horizontal, 38).padding(.bottom, 26)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// 模型明细和每天柱：换周期时整块重画。
+    private var breakdown: some View {
+        let p = provider
+        return VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 0) {
                 if p.isZero {
                     tx(L("这段时间没用", "No use in this period"), T.Size.costRow, bold: false).foregroundStyle(T.text3).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
@@ -150,21 +171,23 @@ private struct CostColumn: View {
                 let mx = max(p.daily.max() ?? 0, 0.0001)
                 let v = p.daily[i]
                 let today = i == p.daily.count - 1
-                let h = max(many ? 9 : 10, 120 * CGFloat(v / mx))
                 if p.isZero {
                     RoundedRectangle(cornerRadius: many ? 4.5 : 5, style: .continuous).fill(T.ink(0.12)).frame(width: many ? 9 : 30, height: 10)
                 } else {
-                    RoundedRectangle(cornerRadius: many ? 4.5 : 10, style: .continuous).fill(costFill(p.colors))
-                        .frame(width: many ? 9 : 30, height: h)
-                        .opacity(today ? 1 : 0.5)
-                        .shadow(color: today ? p.colors.0.opacity(0.5) : .clear, radius: 9)
+                    RollingValue(value: v / mx, delay: barDelay(i, of: p.daily.count)) { k in
+                        RoundedRectangle(cornerRadius: many ? 4.5 : 10, style: .continuous).fill(costFill(p.colors))
+                            .frame(width: many ? 9 : 30, height: max(many ? 9 : 10, 120 * CGFloat(k)))
+                            .opacity(today ? 1 : 0.5)
+                            .shadow(color: today ? p.colors.0.opacity(0.5) : .clear, radius: 9)
+                    }
                 }
             }
             .frame(maxHeight: .infinity)
             DayLabels(labels: labels).frame(height: 30).padding(.top, 8)
         }
-        .padding(.top, 30).padding(.horizontal, 38).padding(.bottom, 26)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
+
+/// 柱子从左到右依次长起来，整排前后差 0.2 秒以内。
+func barDelay(_ i: Int, of count: Int) -> Double { min(0.03, 0.2 / Double(max(count, 1))) * Double(i) }
 

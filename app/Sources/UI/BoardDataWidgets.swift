@@ -18,7 +18,10 @@ struct BoardQuotaWidget: View {
     }
     private var vertical: Bool { size.width < 480 && size.height >= 420 }
     private var compact: Bool { size.height < 300 }
-    private var padding: CGFloat { compact ? T.Board.compactInset : T.Board.inset }
+    /// 中卡、小卡和桌面积木同一套尺寸（DeskFit）：边距 20、头 40、压底 42。
+    private var fit: DeskFit { DeskFit(size: size) }
+    private var desk: Bool { !fit.thin && (fit.tier == .medium || fit.tier == .small) }
+    private var padding: CGFloat { desk ? fit.pad : compact ? T.Board.compactInset : T.Board.inset }
 
     var body: some View {
         // 原版卡片画法：放得下圆环、标题和周期条（约 470 高）才用；带货币单位的余额原版只留一位小数，仍走紧凑画法保住精度。
@@ -39,7 +42,9 @@ struct BoardQuotaWidget: View {
 
     private var compactBody: some View {
         Group {
-            if size.height < 200, size.width >= 620, let main = rings.first {
+            if fit.tier == .small, !fit.thin, rings.count >= 2 {
+                pair
+            } else if size.height < 200, size.width >= 620, let main = rings.first {
                 thinUsage(main)
             } else {
                 standardBody
@@ -50,9 +55,25 @@ struct BoardQuotaWidget: View {
         .saturation(vm.stale[provider] == nil ? 1 : 0.4)
     }
 
+    /// 小卡：两个小圆环，各写一个数；和「电脑状态」小卡同一排法。
+    private var pair: some View {
+        VStack(spacing: 0) {
+            header.frame(height: DeskFit.head)
+            HStack(spacing: 0) {
+                ForEach(rings.prefix(2)) { card in
+                    DeskDial(title: card.title.replacingOccurrences(of: " " + L("每周", "weekly"), with: ""),
+                             value: (vm.showUsed ? card.used : card.remaining).map { $0 / 100 }, hue: QuotaColors.colors(for: card.id), diameter: 96)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .offset(y: 6)
+            .frame(maxHeight: .infinity)
+        }
+    }
+
     private var standardBody: some View {
-        VStack(alignment: .leading, spacing: compact ? 5 : 8) {
-            header
+        VStack(alignment: .leading, spacing: desk ? 0 : compact ? 5 : 8) {
+            header.frame(height: desk ? DeskFit.head : nil)
             Spacer(minLength: 0)
             if let first = rings.first {
                 if vertical { verticalUsage(first) }
@@ -83,7 +104,7 @@ struct BoardQuotaWidget: View {
             ring(main, diameter: min(112, (size.height - padding * 2) * 0.80))
             legend.frame(maxWidth: .infinity)
             if let cycle = CycleBar.longest(rings, now: vm.now) {
-                cycleFooter(cycle).frame(width: min(200, size.width * 0.23))
+                cycleFooter(cycle, words: true).frame(width: min(200, size.width * 0.23))
             }
         }
     }
@@ -91,12 +112,12 @@ struct BoardQuotaWidget: View {
     private var header: some View {
         let plan = config.showPlanBadge ? vm.badge(provider, legacy: config.legacyPlanBadge) : nil
         return HStack(spacing: 8) {
-            tx(provider, T.Size.provider).foregroundStyle(T.text).lineLimit(1)
+            tx(provider, size.width < 240 ? T.Size.name : T.Size.provider).foregroundStyle(T.text).lineLimit(1)
                 .minimumScaleFactor(0.68).layoutPriority(1)
             if let plan, !plan.isEmpty {
                 PlanBadge(text: plan, provider: provider)
                     .lineLimit(1).minimumScaleFactor(0.72)
-                    .frame(maxWidth: max(75, size.width * 0.32))
+                    .frame(maxWidth: max(100, size.width * 0.32), alignment: .leading)     // 不写对齐会居中，和名字之间空一截
             }
             Spacer(minLength: 0)
             if !cards.isEmpty && (vm.stale[provider] != nil || vm.problems[provider] != nil) {
@@ -119,7 +140,7 @@ struct BoardQuotaWidget: View {
 
     private func horizontalUsage(_ main: QuotaCard) -> some View {
         let diameter = max(32, min(240, (size.width - padding * 2) * (size.width < 450 ? 0.29 : 0.42),
-                                   size.height * (compact ? 0.43 : 0.52)))
+                                   desk ? 92 : size.height * (compact ? 0.43 : 0.52)))
         return HStack(spacing: min(24, size.width * 0.045)) {
             if !compact || size.width >= 240 {
                 ring(main, diameter: diameter)
@@ -138,11 +159,13 @@ struct BoardQuotaWidget: View {
         return ZStack {
             ForEach(Array(rings.enumerated()), id: \.element.id) { i, card in
                 QuotaRing(card: card, diameter: CGFloat(m.outer - Double(i) * m.step) * scale,
-                          line: CGFloat(m.line) * scale, now: vm.now, showUsed: vm.showUsed)
+                          line: CGFloat(m.line) * scale, now: vm.now, showUsed: vm.showUsed, delay: Double(i) * 0.06)
             }
             if let mainValue {
-                num("\(QuotaNumbers.percent(mainValue))", readoutSize, weight: .heavy)
-                    .foregroundStyle(LinearGradient(colors: T.numberColors(a, b), startPoint: .top, endPoint: .bottom))
+                RollingValue(value: mainValue) { v in
+                    num("\(QuotaNumbers.percent(v))", readoutSize, weight: .heavy)
+                        .foregroundStyle(LinearGradient(colors: T.numberColors(a, b), startPoint: .top, endPoint: .bottom))
+                }
             }
         }
         .frame(width: diameter, height: diameter)
@@ -188,10 +211,13 @@ struct BoardQuotaWidget: View {
                 num(symbol + cardValue(main), min(T.Board.balance, max(T.Size.bigNumber, size.height * 0.24)), weight: .heavy)
                     .foregroundStyle(LinearGradient(colors: T.numberColors(a, b), startPoint: .top, endPoint: .bottom))
                     .lineLimit(1).minimumScaleFactor(0.43).layoutPriority(1)
-                tx(unit, T.Size.meta, bold: false).foregroundStyle(T.text2)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(T.ink(0.10), in: Capsule())
+                // 窄卡（竖屏双列）放不下币种小牌：数字前面已经有 ¥ / $，不再挤一块。
+                if !unit.isEmpty, symbol.isEmpty || size.width >= 380 {
+                    tx(unit, T.Size.meta, bold: false).foregroundStyle(T.text2)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(T.ink(0.10), in: Capsule())
+                }
             }
             tx(main.title, T.Size.meta, bold: false).foregroundStyle(T.text2).lineLimit(1)
             ForEach(cards.filter { $0.id != main.id }) { item in
@@ -209,8 +235,17 @@ struct BoardQuotaWidget: View {
         return QuotaNumbers.labeledBalance(amount, unit: unit)
     }
 
-    @ViewBuilder private func cycleFooter(_ card: QuotaCard) -> some View {
-        if !compact && !vertical && size.width >= 560 {
+    /// 16:9、4:3 的一行放不下标题、条目、字和条四样，压底只留条（`words` 为真的横排版除外）。
+    @ViewBuilder private func cycleFooter(_ card: QuotaCard, words: Bool = false) -> some View {
+        if desk, case .percent(_, let minutes?, let resets?) = card.value {
+            let elapsed = min(1, max(0, 1 - resets.timeIntervalSince(vm.now) / (minutes * 60)))
+            DeskFoot(label: (9000...12000).contains(minutes) ? L("本周已过", "Week elapsed") : L("周期已过", "Cycle elapsed"), short: L("已过", "Past"),
+                     value: "\(QuotaNumbers.percent(elapsed * 100))%", trailing: TimeText.reset(resets, now: vm.now, short: true),
+                     fraction: elapsed, hue: QuotaColors.colors(for: card.id), fit: fit)
+        } else if fit.thin, !words, case .percent(_, let minutes?, let resets?) = card.value {
+            GlowBar(fraction: min(1, max(0, 1 - resets.timeIntervalSince(vm.now) / (minutes * 60))),
+                    colors: QuotaColors.colors(for: card.id), height: fit.bar)
+        } else if !compact && !vertical && size.width >= 560 {
             CycleBar(provider: provider, cards: cards, now: vm.now)
         } else if case .percent(_, let minutes?, let resets?) = card.value {
             let elapsed = min(1, max(0, 1 - resets.timeIntervalSince(vm.now) / (minutes * 60)))
@@ -264,9 +299,11 @@ struct BoardSpendTotal: View {
                 CostTotalRing(providers: vm.providers, radius: diameter / 2, line: min(36, diameter * 0.13))
             }
             VStack(spacing: 5) {
-                costMoney(vm.total, min(T.Size.costTotal, max(T.Size.railValue, diameter * 0.30)))
-                    .foregroundStyle(costLeadStyle(vm))
-                    .lineLimit(1).minimumScaleFactor(0.55)
+                RollingValue(value: vm.total) { v in
+                    costMoney(v, min(T.Size.costTotal, max(T.Size.railValue, diameter * 0.30)), goal: vm.total)
+                        .foregroundStyle(costLeadStyle(vm))
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                }
                 tx(vm.periodName, T.Size.meta, bold: false).foregroundStyle(T.text2)
                     .lineLimit(1).minimumScaleFactor(0.75)
             }
@@ -304,47 +341,73 @@ struct BoardSpendDetail: View {
 
     private var compactBody: some View {
         let compact = style == .bars || size.height < 225
+        let fit = DeskFit(size: size)
         return VStack(alignment: .leading, spacing: T.Board.spacing) {
             if vm.providers.isEmpty {
                 tx(vm.scanning ? L("正在统计", "Calculating") : L("暂无消费明细", "No spend data"), T.Size.meta, bold: false)
                     .foregroundStyle(T.text2).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !compact, size.height < 290, style != .trend {
+                lanes
             } else if compact {
-                bars(showLabels: size.height >= 130, stacked: false)
+                bars(showLabels: size.height >= 130)
             } else {
                 switch style {
                 case .columns:
                     let layout = size.width >= 625 ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
                         : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                     layout { ForEach(vm.providers.prefix(3)) { column($0, wide: size.width >= 625) } }
-                    bars(showLabels: size.height >= 320, stacked: false)
+                    bars(showLabels: size.height >= 320)
                 case .ranking:
                     Spacer(minLength: 0)
                     ForEach(vm.providers.sorted { $0.total > $1.total }) { ranking($0) }
                     Spacer(minLength: 0)
                 case .trend:
-                    bars(showLabels: true, stacked: true)
+                    bars(showLabels: true)
                 case .bars:
-                    bars(showLabels: true, stacked: false)
+                    bars(showLabels: true)
                 }
             }
         }
-        .padding(size.height < 225 ? T.Board.compactInset : T.Board.inset)
+        .padding(size.height < 225 ? T.Board.compactInset : size.height < 290 ? fit.pad : T.Board.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// 一行高：每家一条，和重置倒计时中卡同一种行；三条均分，最后一条压底。
+    private var lanes: some View {
+        let list = vm.providers.sorted { $0.total > $1.total }.prefix(3)
+        let top = max(0.001, list.first?.total ?? 0)
+        return VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.offset) { i, p in
+                if i > 0 { Spacer(minLength: 0) }
+                VStack(spacing: 5) {
+                    HStack(alignment: .firstTextBaseline) {
+                        tx(p.name, T.Size.meta).foregroundStyle(p.isZero ? T.text2 : T.text).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 8)
+                        RollingValue(value: p.total) { v in costMoney(v, T.Size.name, goal: p.total).foregroundStyle(costProviderStyle(p)).fixedSize() }
+                    }
+                    .frame(height: 32)
+                    GlowBar(fraction: p.total / top, colors: p.colors, height: 7)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 
     private func column(_ provider: CostVM.Provider, wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                tx(provider.name, T.Size.name).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.71)
-                Spacer(minLength: 2)
-                costMoney(provider.total, T.Size.railValue2).foregroundStyle(costProviderStyle(provider))
-                    .lineLimit(1).minimumScaleFactor(0.7)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                tx(provider.name, T.Size.name).foregroundStyle(T.text).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 10)
+                RollingValue(value: provider.total) { v in
+                    costMoney(v, T.Size.railValue2, goal: provider.total).foregroundStyle(costProviderStyle(provider)).lineLimit(1).fixedSize()
+                }
             }
             if wide && size.height >= 360 {
                 ForEach(provider.models.prefix(4)) { model in
                     HStack(spacing: 6) {
                         tx(model.name, T.Size.meta, bold: false).foregroundStyle(T.text2)
-                            .lineLimit(2).minimumScaleFactor(0.7)
+                            .lineLimit(1).minimumScaleFactor(0.6)
                         Spacer(minLength: 2)
                         num(Money.text(model.usd), T.Size.meta, weight: .semibold)
                             .foregroundStyle(T.text).lineLimit(1).fixedSize(horizontal: true, vertical: false)
@@ -368,34 +431,24 @@ struct BoardSpendDetail: View {
         }
     }
 
-    private func bars(showLabels: Bool, stacked: Bool) -> some View {
+    /// 每天一根，三家按来源色叠起来（和消费页「本月趋势」同一种画法：第一家在最下面，段间留缝）。
+    private func bars(showLabels: Bool) -> some View {
+        Swap(key: vm.period, alignment: .center) { barChart(showLabels: showLabels) }
+    }
+
+    private func barChart(showLabels: Bool) -> some View {
         let count = vm.dayLabels.count
         let gap: CGFloat = vm.many ? 3 : 8
-        let maximum = max(vm.dayTotals.max() ?? 0, 0.001)
+        let totals = vm.dayTotals
+        let maximum = max(totals.max() ?? 0, 0.001)
         return VStack(spacing: 5) {
             GeometryReader { g in
                 let style = BoardBarAppearance(period: vm.period)
                 let slot = max(0, (g.size.width - CGFloat(max(0, count - 1)) * gap) / CGFloat(max(count, 1)))
-                let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
                 HStack(alignment: .bottom, spacing: gap) {
                     ForEach(0..<count, id: \.self) { i in
-                        Group {
-                            if stacked {
-                                VStack(spacing: 0) {
-                                    ForEach(vm.providers) { provider in
-                                        let v = provider.daily.indices.contains(i) ? provider.daily[i] : 0
-                                        if v > 0 { Rectangle().fill(costFill(provider.colors)).frame(height: g.size.height * v / maximum) }
-                                    }
-                                }
-                                .clipShape(shape)
-                            } else {
-                                let value = vm.dayTotals[i]
-                                let lead = vm.providers.max { a, b in
-                                    (a.daily.indices.contains(i) ? a.daily[i] : 0) < (b.daily.indices.contains(i) ? b.daily[i] : 0)
-                                }
-                                shape.fill(lead.map { AnyShapeStyle(costFill($0.colors)) } ?? AnyShapeStyle(T.ink(0.10)))
-                                    .frame(height: max(3, g.size.height * value / maximum))
-                            }
+                        RollingValue(value: totals[i] / maximum, delay: barDelay(i, of: count)) { k in
+                            stack(day: i, height: max(3, g.size.height * k), radius: style.cornerRadius)
                         }
                         .frame(width: min(slot, style.maximumWidth))
                         .opacity(style.opacity(isToday: i == count - 1))
@@ -404,7 +457,15 @@ struct BoardSpendDetail: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
-            if showLabels {
+            if showLabels, size.width < 240, vm.dayLabels.count > 1, let first = vm.dayLabels.first, let last = vm.dayLabels.last {
+                // 一格宽排不下七个名字，只写头尾。
+                HStack {
+                    tx(first, T.Size.meta, bold: false).foregroundStyle(T.text2)
+                    Spacer(minLength: 0)
+                    tx(last, T.Size.meta, bold: true).foregroundStyle(T.text2)
+                }
+                .lineLimit(1)
+            } else if showLabels {
                 HStack(spacing: gap) {
                     ForEach(Array(vm.dayLabels.enumerated()), id: \.offset) { i, label in
                         tx(label, T.Size.meta, bold: i == count - 1).foregroundStyle(T.text2)
@@ -413,6 +474,26 @@ struct BoardSpendDetail: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func stack(day i: Int, height: CGFloat, radius: CGFloat) -> some View {
+        let parts = vm.providers.compactMap { p -> (Double, (Color, Color))? in
+            let v = p.daily.indices.contains(i) ? p.daily[i] : 0
+            return v > 0 ? (v, p.colors) : nil
+        }
+        let sum = max(parts.reduce(0) { $0 + $1.0 }, 0.0001)
+        let seam: CGFloat = height >= 40 ? 2 : 0
+        let room = height - seam * CGFloat(max(parts.count - 1, 0))
+        if parts.isEmpty {
+            Capsule().fill(T.ink(0.10)).frame(height: 3)
+        } else {
+            VStack(spacing: seam) {
+                ForEach(Array(parts.enumerated().reversed()), id: \.offset) { _, part in
+                    Rectangle().fill(costFill(part.1)).frame(height: room * CGFloat(part.0 / sum))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: min(radius, height / 2), style: .continuous))
         }
     }
 }

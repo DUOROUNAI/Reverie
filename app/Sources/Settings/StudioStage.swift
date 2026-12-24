@@ -13,12 +13,38 @@ struct StudioStage: View {
     let add: (GridSlot?) -> Void
     /// 积木盒当前要放进去的空格，画面上一直亮着。
     var target: GridSlot? = nil
+    /// 正从积木盒往画面里拖：`landing` 是松手会放下的位置。
+    var bringingIn = false
+    var landing: GridSlot? = nil
     @Environment(\.settingsTheme) private var theme
     @Environment(\.displayScale) private var displayScale
     @GestureState private var previewSlots: [GridSlot] = []
     @SwiftUI.State private var draggedWidget: String?
+    @SwiftUI.State private var moving: Moving?
+    @GestureState private var holding = false
+    @Environment(\.accessibilityReduceMotion) private var noMotion
     @SwiftUI.State private var hoveredCell: GridSlot?
     @SwiftUI.State private var hoveredWidget: String?
+
+    /// 正在搬的积木：跟着指针走多远、松手会落在哪、谁要让位。
+    private struct Moving: Equatable {
+        let id: String
+        var translation: CGSize = .zero
+        var drop: MagneticGrid.Drop?
+        var settling = false
+
+        var slot: GridSlot? {
+            switch drop {
+            case .place(let slot)?: slot
+            case .swap(_, let mine, _)?: mine
+            case nil: nil
+            }
+        }
+        /// 要和它对调的那块，和那块的新位置。
+        var partner: (id: String, slot: GridSlot)? {
+            if case .swap(let id, _, let theirs)? = drop { (id, theirs) } else { nil }
+        }
+    }
 
     private var engine: MagneticGridEngine { MagneticGridEngine(grid: grid, canvas: canvas.size) }
 
@@ -28,24 +54,21 @@ struct StudioStage: View {
             let w = canvas.size.width * zoom
             let h = canvas.size.height * zoom
             ZStack(alignment: .topLeading) {
-                StudioPreviewImage(
-                    appearance: previewPalette, page: page, grid: grid, source: canvas.size,
-                    display: CGSize(width: w, height: h), scale: displayScale,
-                    settingsKey: settings.renderKey, settings: previewOptions, picture: { picture }
-                )
-                .equatable()
+                Group {
+                    if let moving { layers(moving, display: CGSize(width: w, height: h), zoom: zoom) }
+                    else { image(page, layer: .all, display: CGSize(width: w, height: h)) }
+                }
                 .allowsHitTesting(false).accessibilityHidden(true)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 guides(zoom)
                 ForEach(page.widgets) { widget in
                     if let drawn = drawnFrame(widget) { hotspot(widget, drawn: drawn, zoom: zoom) }
                 }
-                if draggedWidget != nil {
-                    ForEach(Array(previewSlots.enumerated()), id: \.offset) { index, slot in
+                if draggedWidget != nil || landing != nil {
+                    ForEach(Array((landing.map { [$0] } ?? previewSlots).enumerated()), id: \.offset) { _, slot in
                         let box = scaled(engine.frame(slot), zoom)
-                        RoundedRectangle(cornerRadius: 8).fill(theme.accent.opacity(index == 0 ? 0.20 : 0.08))
-                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.accent.opacity(index == 0 ? 1 : 0.55),
-                                                                                    style: StrokeStyle(lineWidth: 2, dash: index == 0 ? [] : [5, 4])))
+                        RoundedRectangle(cornerRadius: 8).fill(theme.accent.opacity(0.20))
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.accent, lineWidth: 2))
                             .frame(width: box.width, height: box.height)
                             .position(x: box.midX, y: box.midY)
                             .allowsHitTesting(false)
@@ -53,8 +76,79 @@ struct StudioStage: View {
                 }
             }
             .frame(width: w, height: h)
+            .background {
+                GeometryReader { box in
+                    Color.clear.preference(key: StudioCanvasFrame.self, value: box.frame(in: .global))
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onChange(of: holding) { _, down in
+            // 拖到一半被系统打断（没有走到松手）：放回原位。
+            guard !down else { return }
+            DispatchQueue.main.async { if let moving, !moving.settling { settle(moving, to: .zero) {} } }
+        }
+    }
+
+    private func image(_ page: BoardPage, layer: GridBoardView.Layer, display: CGSize) -> some View {
+        StudioPreviewImage(
+            appearance: previewPalette, page: page, layer: layer, grid: grid, source: canvas.size,
+            display: display, scale: displayScale,
+            settingsKey: settings.renderKey, settings: previewOptions,
+            picture: { if layer == .all { picture } else {
+                GridBoardView(page: page, engine: engine, data: Self.renderData(settings, quota, music: page.hasMusic), layer: layer)
+            } }
+        )
+        .equatable()
+    }
+
+    /// 搬积木时整页拆开画：背景、别的积木、落点、手里这块。每层都是真画面缩出来的图，指针移动只挪图，不重新缩绘。
+    private func layers(_ moving: Moving, display: CGSize, zoom: CGFloat) -> some View {
+        var flat = page
+        flat.trackMode = .grid
+        let others = flat.widgets.filter { $0.id != moving.id }
+        return ZStack(alignment: .topLeading) {
+            image(flat, layer: .background, display: display)
+            ForEach(others) { widget in
+                let shift = moving.partner?.id == widget.id ? offset(of: widget, to: moving.partner?.slot, zoom: zoom) : .zero
+                image(flat, layer: .widget(widget.id), display: display)
+                    .offset(shift)
+                    .animation(noMotion ? nil : Motion.snap, value: shift)
+            }
+            if let slot = moving.slot {
+                let box = scaled(engine.frame(slot), zoom)
+                RoundedRectangle(cornerRadius: 8).fill(theme.accent.opacity(0.18))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.accent.opacity(0.8), lineWidth: 1.5))
+                    .frame(width: box.width, height: box.height)
+                    .position(x: box.midX, y: box.midY)
+                    .animation(noMotion ? nil : Motion.snap, value: slot)
+                    .opacity(moving.settling ? 0 : 1)
+            }
+            if let widget = flat.widgets.first(where: { $0.id == moving.id }) {
+                let box = scaled(engine.widgetFrame(widget, cover: settings.coverStyle), zoom)
+                image(flat, layer: .widget(widget.id), display: display)
+                    .scaleEffect(moving.settling || noMotion ? 1 : 1.025,
+                                 anchor: UnitPoint(x: box.midX / display.width, y: box.midY / display.height))
+                    .shadow(color: .black.opacity(moving.settling ? 0 : 0.35), radius: 10, y: 6)
+                    .offset(moving.translation)
+            }
+        }
+        .frame(width: display.width, height: display.height)
+    }
+
+    /// 从积木现在的格子到另一个格子，画面上要挪多远。
+    private func offset(of widget: BoardWidget, to slot: GridSlot?, zoom: CGFloat) -> CGSize {
+        guard let slot else { return .zero }
+        let a = engine.frame(widget.slot), b = engine.frame(slot)
+        return CGSize(width: (b.minX - a.minX) * zoom, height: (b.minY - a.minY) * zoom)
+    }
+
+    /// 松手：滑到落点（或滑回原位），到位后再真正改版式。
+    private func settle(_ state: Moving, to end: CGSize, then finish: @escaping () -> Void) {
+        let done = { moving = nil; draggedWidget = nil; finish() }
+        guard !noMotion else { done(); return }
+        moving?.settling = true
+        withAnimation(Motion.snap) { moving?.translation = end } completion: { done() }
     }
 
     private var previewPalette: Palette { Self.palette(settings, music: page.hasMusic) }
@@ -118,10 +212,10 @@ struct StudioStage: View {
             let slot = GridSlot(col: index % grid.columns, row: index / grid.columns, colSpan: 1, rowSpan: 1)
             let frame = scaled(engine.frame(slot), zoom)
             let vacant = grid.canPlace(slot, in: page.widgets)
-            let lit = draggedWidget == nil && vacant && (hoveredCell == slot || target == slot)
+            let lit = draggedWidget == nil && !bringingIn && vacant && (hoveredCell == slot || target == slot)
             Button { add(slot) } label: {
                 ZStack {
-                    if draggedWidget != nil {
+                    if draggedWidget != nil || bringingIn {
                         RoundedRectangle(cornerRadius: 4)
                             .strokeBorder(theme.text.opacity(theme.dark ? 0.18 : 0.16), style: StrokeStyle(lineWidth: 0.8, dash: [3, 4]))
                     } else if lit {
@@ -181,6 +275,7 @@ struct StudioStage: View {
             return cover == .fullBleed ? CGRect(x: 0, y: 0, width: 528, height: 528) : CGRect(x: 20, y: 20, width: 488, height: 488)
         case .musicControls: return CGRect(x: 584, y: 44, width: 640, height: 444)
         case .musicLyrics: return CGRect(x: 1304, y: 0, width: 960, height: 528)
+        case .resetCountdown, .systemStatus, .weather, .monthCalendar, .focusTimer: return nil     // 原版页上没有这几块
         case .quotaProvider:
             var groups: [(String, Int)] = []
             for card in quota.cards {
@@ -229,6 +324,7 @@ struct StudioStage: View {
             }
             .frame(width: frame.width, height: frame.height)
             .position(x: frame.midX, y: frame.midY)
+            .offset(moving?.id == widget.id ? moving?.translation ?? .zero : .zero)
             .zIndex(active ? 1 : 0)
             .accessibilityLabel("\(widget.studioTitle), \(widget.studioSize)")
             .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
@@ -251,19 +347,17 @@ struct StudioStage: View {
             return engine.snap(origin: CGPoint(x: origin.x + delta.width / zoom, y: origin.y + delta.height / zoom), keeping: widget.slot)
         }
         return DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($previewSlots) { value, slots, _ in
-                switch grid.drop(widget, at: target(value.translation), in: page.widgets) {
-                case .place(let slot)?: slots = [slot]
-                case .swap(_, let mine, let theirs)?: slots = [mine, theirs]
-                case nil: slots = []
-                }
-            }
-            .onChanged { _ in
-                if draggedWidget != widget.id { draggedWidget = widget.id; select(widget.id) }
+            .updating($holding) { _, down, _ in down = true }
+            .onChanged { value in
+                if moving == nil { moving = Moving(id: widget.id); draggedWidget = widget.id; select(widget.id) }
+                guard moving?.id == widget.id, moving?.settling == false else { return }
+                moving?.translation = value.translation
+                moving?.drop = grid.drop(widget, at: target(value.translation), in: page.widgets)
             }
             .onEnded { value in
-                draggedWidget = nil
-                move(widget, target(value.translation))
+                guard let state = moving, state.id == widget.id, !state.settling else { return }
+                let slot = target(value.translation)
+                settle(state, to: offset(of: widget, to: state.slot, zoom: zoom)) { move(widget, slot) }
             }
     }
 
@@ -290,6 +384,15 @@ struct StudioStage: View {
 
     private func scaled(_ frame: CGRect, _ zoom: CGFloat) -> CGRect {
         CGRect(x: frame.minX * zoom, y: frame.minY * zoom, width: frame.width * zoom, height: frame.height * zoom)
+    }
+}
+
+/// 画面在窗口里的位置：从积木盒拖进来时用它把指针换算成格子。
+struct StudioCanvasFrame: PreferenceKey {
+    static let defaultValue = CGRect.zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
     }
 }
 
@@ -330,16 +433,17 @@ struct PlanBadges: Equatable {
 struct StudioPreviewImage<Picture: View>: View, Equatable {
     let appearance: Palette
     let page: BoardPage
+    var layer = GridBoardView.Layer.all
     let grid: MagneticGrid
     let source: CGSize
     let display: CGSize
     let scale: CGFloat
     let settingsKey: String
     let settings: StudioPreviewOptions
-    let picture: @MainActor () -> Picture
+    @ViewBuilder let picture: @MainActor () -> Picture
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.appearance == rhs.appearance && lhs.page == rhs.page && lhs.grid == rhs.grid
+        lhs.appearance == rhs.appearance && lhs.page == rhs.page && lhs.layer == rhs.layer && lhs.grid == rhs.grid
             && lhs.source == rhs.source && lhs.display == rhs.display && lhs.scale == rhs.scale
             && lhs.settingsKey == rhs.settingsKey && lhs.settings == rhs.settings
     }

@@ -180,30 +180,39 @@ struct ClockLabel: View {
 // MARK: - 封面与氛围光
 
 struct CoverView: View {
+    @Environment(\.motion) private var motion
     let art: NSImage?
     let side: CGFloat
+    /// 空 = 正方形；给了就按这个高度裁掉左右。
+    var height: CGFloat? = nil
     var radius: CGFloat = 32
     /// 左边两个角不画圆（贴着屏幕左边时，屏幕自己有圆角）。
     var squareLeading = false
     var glow: Color = .clear
     var dimmed = false
     var body: some View {
-        Group {
-            if let art {
-                Image(nsImage: art).resizable().interpolation(.high).scaledToFill()
-            } else {
-                ZStack {
-                    LinearGradient(colors: [T.panelTop, T.panelBottom], startPoint: .top, endPoint: .bottom)
-                    Image(systemName: "music.note").font(.system(size: side * 0.26, weight: .semibold)).foregroundStyle(T.ink(0.18))
+        Crossfade(value: art, animation: Motion.cover) { art in
+            Group {
+                if let art {
+                    Image(nsImage: art).resizable().interpolation(.high).scaledToFill()
+                } else {
+                    ZStack {
+                        LinearGradient(colors: [T.panelTop, T.panelBottom], startPoint: .top, endPoint: .bottom)
+                        Image(systemName: "music.note").font(.system(size: side * 0.26, weight: .semibold)).foregroundStyle(T.ink(0.18))
+                    }
                 }
             }
+            .frame(width: side, height: height ?? side)
         }
-        .frame(width: side, height: side)
         .clipShape(shape)
         .overlay(shape.strokeBorder(T.ink(squareLeading ? 0 : 0.10), lineWidth: 1))
         .overlay(shape.fill(.black.opacity(dimmed ? 0.42 : 0)))
         .shadow(color: T.shadow(0.6), radius: 24, y: 18)
         .shadow(color: glow.opacity(0.28), radius: 60, y: 10)
+        // 暂停时稍微收一点；贴着屏幕左边的封面不收，免得露出边。
+        .scaleEffect(dimmed && !squareLeading ? 0.965 : 1)
+        .animation(motion == .still ? nil : Motion.toggle, value: dimmed)
+        .animation(motion == .still ? nil : Motion.cover, value: glow)
     }
 
     private var shape: UnevenRoundedRectangle {
@@ -220,7 +229,16 @@ struct CoverBackground: View {
     var center = UnitPoint(x: 0.25, y: 0.56)
     var size = Stage.canvas
     var additionalShade: Double = 0
+    private struct Look: Equatable {
+        let backdrop: CoverBackdrop?
+        let palette: AlbumPalette
+    }
+
     var body: some View {
+        Crossfade(value: Look(backdrop: backdrop, palette: palette), animation: Motion.backdrop) { layer($0.backdrop, $0.palette) }
+    }
+
+    @ViewBuilder private func layer(_ backdrop: CoverBackdrop?, _ palette: AlbumPalette) -> some View {
         if let backdrop {
             ZStack {
                 T.bg
@@ -290,6 +308,7 @@ struct PlayButton: View {
     var accent: Color = Color(hex: 0x111114)      // 深色背景下图标用封面的深色，和白底搭
     var enabled = true
     let action: () -> Void
+    @Environment(\.motion) private var motion
     var body: some View {
         let fill = T.palette.playFill
         let icon = T.palette.isLight ? T.palette.playIcon : T.deep(accent)
@@ -299,13 +318,19 @@ struct PlayButton: View {
                     .shadow(color: T.shadow(0.35), radius: 14, y: 6)
                 Image(systemName: playing ? "pause.fill" : "play.fill")
                     .font(.system(size: size * 0.38, weight: .bold)).foregroundStyle(icon)
+                    .contentTransition(motion == .full ? Self.swap : .opacity)
                     .offset(x: playing ? 0 : size * 0.035)     // 三角形光学居中
+                    .animation(motion == .still ? nil : Motion.toggle, value: playing)
             }
             .frame(width: size, height: size)
             .opacity(enabled ? 1 : 0.35)
         }
         .buttonStyle(PressStyle())
         .disabled(!enabled)
+    }
+
+    private static var swap: ContentTransition {
+        if #available(macOS 15, *) { .symbolEffect(.replace.magic(fallback: .replace)) } else { .symbolEffect(.replace) }
     }
 }
 
@@ -361,28 +386,67 @@ struct QuotaRing: View {
     let line: CGFloat
     let now: Date
     let showUsed: Bool
+    /// 一张卡里几圈依次画出来的先后。
+    var delay: Double = 0
     var body: some View {
-        let (c1, c2) = QuotaColors.colors(for: card.id)
         let frac = ((showUsed ? card.used : card.remaining) ?? 0) / 100
-        let r = diameter / 2
-        ZStack {
+        RollingValue(value: frac, delay: delay) { ring($0) }
+    }
+
+    private func ring(_ frac: Double) -> some View {
+        let (c1, c2) = QuotaColors.colors(for: card.id)
+        return ZStack {
             if card.remaining == nil {
                 Circle().stroke(c1.opacity(0.35), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [4, 10]))
             } else {
-                Circle().stroke(c1.opacity(T.palette.isLight ? 0.26 : 0.16), lineWidth: line)
-                Circle().trim(from: 0, to: max(0.001, frac))
-                    .stroke(AngularGradient(colors: [c1, c2], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(0.001, frac))),
-                            style: StrokeStyle(lineWidth: line, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .shadow(color: c1.opacity(0.45), radius: 10)
-                let a = (-90 + 360 * frac) * .pi / 180
-                Circle().fill(c2).frame(width: line, height: line)
-                    .shadow(color: T.shadow(0.55), radius: 5, x: 3 * cos(a + .pi / 2), y: 3 * sin(a + .pi / 2))
-                    .offset(x: r * cos(a), y: r * sin(a))
+                ArcRing(fraction: frac, colors: (c1, c2), diameter: diameter, line: line)
                 // 「按时间应剩多少」不再画白点（没人看得懂），偏快只靠图例里的小牌。
             }
         }
         .frame(width: diameter, height: diameter)
+    }
+}
+
+/// 一圈进度：同色淡轨道、渐变弧、弧头带投影的圆点。额度、电脑状态、计时共用。
+struct ArcRing: View {
+    let fraction: Double
+    let colors: (Color, Color)
+    let diameter: CGFloat
+    let line: CGFloat
+    var body: some View {
+        let (c1, c2) = colors
+        let r = diameter / 2
+        ZStack {
+            Circle().stroke(c1.opacity(T.palette.isLight ? 0.26 : 0.16), lineWidth: line)
+            Circle().trim(from: 0, to: max(0.001, fraction))
+                .stroke(AngularGradient(colors: [c1, c2], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(0.001, fraction))),
+                        style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: c1.opacity(0.45), radius: 10)
+            let a = (-90 + 360 * fraction) * .pi / 180
+            Circle().fill(c2).frame(width: line, height: line)
+                .shadow(color: T.shadow(0.55), radius: 5, x: 3 * cos(a + .pi / 2), y: 3 * sin(a + .pi / 2))
+                .offset(x: r * cos(a), y: r * sin(a))
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+/// 卡底的进度条：渐变加光晕。
+struct GlowBar: View {
+    let fraction: Double
+    let colors: (Color, Color)
+    var height: CGFloat = 12
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(T.ink(0.10))
+                Capsule().fill(LinearGradient(colors: [colors.0, colors.1], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(height, g.size.width * fraction))
+                    .shadow(color: colors.0.opacity(0.45), radius: 8)
+            }
+        }
+        .frame(height: height)
     }
 }
 
@@ -449,9 +513,11 @@ struct RingNumber: View {
     let c1: Color, c2: Color
     private let widen: CGFloat = 1.08
     var body: some View {
-        num("\(QuotaNumbers.percent(value))", T.Size.quotaHero, weight: .heavy)
-        .foregroundStyle(LinearGradient(colors: T.numberColors(c1, c2), startPoint: .top, endPoint: .bottom))
-        .lineLimit(1).fixedSize()
+        RollingValue(value: value) { v in
+            num("\(QuotaNumbers.percent(v))", T.Size.quotaHero, weight: .heavy)
+                .foregroundStyle(LinearGradient(colors: T.numberColors(c1, c2), startPoint: .top, endPoint: .bottom))
+                .lineLimit(1).fixedSize()
+        }
         .scaleEffect(x: widen, y: 1)
     }
 }
@@ -534,13 +600,19 @@ struct QuotaHero: View {
 struct PlanBadge: View {
     let text: String
     let provider: String
+    var body: some View { ColorBadge(text: text, colors: QuotaColors.provider(provider)) }
+}
+
+/// 名字旁边的渐变小牌。
+struct ColorBadge: View {
+    let text: String
+    let colors: (Color, Color)
     var body: some View {
-        let (c1, c2) = QuotaColors.provider(provider)
         num(text, T.Size.planBadge, weight: .heavy)
-            .foregroundStyle(T.readable(on: c2))
+            .foregroundStyle(T.readable(on: colors.1))
             .padding(.horizontal, 12).padding(.vertical, 3)
-            .background(Capsule().fill(LinearGradient(colors: [c2, c1], startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .shadow(color: c1.opacity(0.35), radius: 8)
+            .background(Capsule().fill(LinearGradient(colors: [colors.1, colors.0], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .shadow(color: colors.0.opacity(0.35), radius: 8)
     }
 }
 
@@ -564,15 +636,7 @@ struct CycleBar: View {
                     tx((soon ? L("快重置了 · ", "Resetting soon · ") : "") + L("还剩 ", "") + TimeText.left(until: r, now: now) + L("", " left"), T.Size.meta, bold: false)
                         .foregroundStyle(soon ? T.warn : T.text2).lineLimit(1)
                 }
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(T.ink(0.10))
-                        Capsule().fill(LinearGradient(colors: [c1, c2], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: max(12, g.size.width * elapsed))
-                            .shadow(color: c1.opacity(0.45), radius: 8)
-                    }
-                }
-                .frame(height: 12)
+                GlowBar(fraction: elapsed, colors: (c1, c2))
             }
         }
     }

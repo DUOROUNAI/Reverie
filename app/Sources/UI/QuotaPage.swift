@@ -198,7 +198,7 @@ struct ProviderTile: View {
     private func rings(outer: CGFloat, line: CGFloat, step: CGFloat) -> some View {
         ZStack {
             ForEach(Array(ringOrder.enumerated()), id: \.element.id) { i, c in
-                QuotaRing(card: c, diameter: outer - CGFloat(i) * step, line: line, now: vm.now, showUsed: vm.showUsed)
+                QuotaRing(card: c, diameter: outer - CGFloat(i) * step, line: line, now: vm.now, showUsed: vm.showUsed, delay: Double(i) * 0.06)
             }
         }
     }

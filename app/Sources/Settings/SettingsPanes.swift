@@ -535,7 +535,11 @@ struct SettingsDisplay: View {
             }
             SettingsSection(title: L("系统", "System")) {
                 SettingsGroup {
-                    SettingsItem(title: L("开机自动启动", "Launch at login")) {
+                    SettingsItem(title: L("开机自动启动", "Launch at login"),
+                                 status: app.autostartBlocked ? SettingsStatus(text: L("被系统设置的「登录项」关掉了", "Turned off in System Settings › Login Items"), tone: .warn) : nil) {
+                        if app.autostartBlocked {
+                            Button(L("去打开", "Open")) { Autostart.openSystemSettings() }.buttonStyle(SettingsButtonStyle())
+                        }
                         SettingsSwitch(title: L("开机自动启动", "Launch at login"), isOn: Binding(get: { app.autostartOn }, set: { on in
                             DispatchQueue.global().async {
                                 Autostart.set(on)
@@ -543,6 +547,8 @@ struct SettingsDisplay: View {
                             }
                         }))
                     }
+                    SettingsHairline()
+                    UpdateRow(updates: UpdateChecker.shared, automatic: $settings.autoCheckUpdates)
                 }
             }
         }
@@ -578,6 +584,37 @@ struct SettingsDisplay: View {
     private func openAccessibility() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+/// 版本和更新：平时写现在的版本，有新版本时按钮换成去下载。
+private struct UpdateRow: View {
+    @ObservedObject var updates: UpdateChecker
+    @Binding var automatic: Bool
+
+    var body: some View {
+        SettingsItem(title: L("版本 ", "Version ") + UpdateChecker.current, status: status) {
+            if updates.newVersion != nil {
+                Button(L("去下载", "Download")) { updates.openPage() }.buttonStyle(SettingsButtonStyle(tone: .primary))
+            } else {
+                Button(L("检查更新", "Check now")) { updates.check() }.buttonStyle(SettingsButtonStyle())
+                    .disabled(updates.state == .checking)
+            }
+        }
+        SettingsHairline()
+        SettingsItem(title: L("每天自动检查更新", "Check for updates daily")) {
+            SettingsSwitch(title: L("每天自动检查更新", "Check for updates daily"), isOn: $automatic)
+        }
+    }
+
+    private var status: SettingsStatus? {
+        switch updates.state {
+        case .idle: nil
+        case .checking: SettingsStatus(text: L("正在检查", "Checking"), tone: .idle)
+        case .latest: SettingsStatus(text: L("已经是最新版", "Up to date"))
+        case .newer(let v): SettingsStatus(text: L("有新版本 \(v)", "Version \(v) is available"), tone: .warn)
+        case .failed: SettingsStatus(text: L("没查到，稍后再试", "Couldn’t check. Try again later"), tone: .warn)
         }
     }
 }

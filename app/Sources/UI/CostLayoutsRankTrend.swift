@@ -29,8 +29,11 @@ private struct CostHeroTotal: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             tx(vm.periodName, T.Size.railLabel, bold: false).foregroundStyle(T.text2).frame(height: 32, alignment: .leading)
-            costAmount(vm.total, T.Size.costHeroTotal, dollar: 0.5, style: costLeadStyle(vm))
-                .lineLimit(1).minimumScaleFactor(0.6).frame(height: 124, alignment: .leading).padding(.top, 6)
+            RollingValue(value: vm.total) { v in
+                costAmount(v, T.Size.costHeroTotal, dollar: 0.5, style: costLeadStyle(vm))
+                    .lineLimit(1).minimumScaleFactor(0.6).frame(height: 124, alignment: .leading)
+            }
+            .padding(.top, 6)
         }
     }
 }
@@ -149,9 +152,11 @@ private struct CostRankLane: View {
             num(percent, T.Size.railLabel, weight: .regular).foregroundStyle(T.text2).offset(x: 108, y: 70)
             track.offset(x: Self.trackX, y: 30)
             models.offset(x: Self.trackX, y: 106)
-            costAmount(p.total, T.Size.costRankAmount, style: AnyShapeStyle(p.isZero ? T.text3 : T.text))
-                .lineLimit(1).minimumScaleFactor(0.6)       // 横条右端到面板右边只有 256 宽，五位数时缩小而不压到横条
-                .frame(width: 240, alignment: .trailing)
+            RollingValue(value: p.total) { v in
+                costAmount(v, T.Size.costRankAmount, style: AnyShapeStyle(p.isZero ? T.text3 : T.text))
+                    .lineLimit(1).minimumScaleFactor(0.6)       // 横条右端到面板右边只有 256 宽，五位数时缩小而不压到横条
+                    .frame(width: 240, alignment: .trailing)
+            }
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 40).offset(y: 18)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -164,8 +169,12 @@ private struct CostRankLane: View {
     }
 
     private var track: some View {
+        RollingValue(value: ofLead, delay: Double(rank - 1) * 0.06) { track($0) }
+    }
+
+    private func track(_ share: Double) -> some View {
         let p = provider
-        let w = max(Self.trackH, trackW * CGFloat(ofLead))
+        let w = max(Self.trackH, trackW * CGFloat(share))
         return ZStack(alignment: .leading) {
             Capsule().fill(T.ink(0.06))
             if !p.isZero {
@@ -268,12 +277,16 @@ struct CostTrendChart: View {
     let vm: CostVM
 
     var body: some View {
+        Swap(key: vm.period) { chart }
+    }
+
+    private var chart: some View {
         let many = vm.period == .month     // 本月从 1 日起就画叠柱：月初只有几天时三根并排也放不下
         let totals = vm.dayTotals
         let n = totals.count
         let rawPeak = many ? (totals.max() ?? 0) : (vm.providers.flatMap(\.daily).max() ?? 0)
         let peak = rawPeak > 0 ? rawPeak : 1
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             ForEach(0..<n, id: \.self) { i in
                 let today = i == n - 1
                 VStack(spacing: 0) {
@@ -306,10 +319,12 @@ struct CostTrendChart: View {
                 if v <= 0 {
                     Capsule().fill(T.ink(0.10)).frame(width: 52, height: 52)
                 } else {
-                    Capsule().fill(LinearGradient(colors: [p.colors.1, p.colors.0], startPoint: .top, endPoint: .bottom))
-                        .frame(width: 52, height: max(52, 318 * CGFloat(v / peak)))
-                        .opacity(today ? 1 : pastOpacity)
-                        .shadow(color: today ? p.colors.0.opacity(0.55 * costGlow) : .clear, radius: 8)
+                    RollingValue(value: v / peak, delay: barDelay(i, of: vm.dayTotals.count)) { k in
+                        Capsule().fill(LinearGradient(colors: [p.colors.1, p.colors.0], startPoint: .top, endPoint: .bottom))
+                            .frame(width: 52, height: max(52, 318 * CGFloat(k)))
+                            .opacity(today ? 1 : pastOpacity)
+                            .shadow(color: today ? p.colors.0.opacity(0.55 * costGlow) : .clear, radius: 8)
+                    }
                 }
             }
         }
@@ -322,11 +337,13 @@ struct CostTrendChart: View {
             return v > 0 ? (v, p.colors) : nil
         }
         let sum = parts.reduce(0) { $0 + $1.0 }
-        let h = max(34, 366 * CGFloat(sum / peak)) - 3 * CGFloat(max(parts.count - 1, 0))
-        return VStack(spacing: 3) {
-            ForEach(Array(parts.enumerated().reversed()), id: \.offset) { _, part in
-                Rectangle().fill(LinearGradient(colors: [part.1.1, part.1.0], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 34, height: max(6, h * CGFloat(part.0 / sum)))
+        return RollingValue(value: sum / peak, delay: barDelay(i, of: vm.dayTotals.count)) { k in
+            let h = max(34, 366 * CGFloat(k)) - 3 * CGFloat(max(parts.count - 1, 0))
+            VStack(spacing: 3) {
+                ForEach(Array(parts.enumerated().reversed()), id: \.offset) { _, part in
+                    Rectangle().fill(LinearGradient(colors: [part.1.1, part.1.0], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 34, height: max(6, h * CGFloat(part.0 / sum)))
+                }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))

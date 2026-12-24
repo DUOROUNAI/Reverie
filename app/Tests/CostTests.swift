@@ -52,7 +52,7 @@ private func testColdClaudeScan() throws {
     expectEqual(first.cache.files[key]?.seen.count, 12, "recent Claude cache retains all keys")
     let legacy = try JSONDecoder().decode(CostStore.Cache.self, from: JSONEncoder().encode(first.cache))
     let cold = CostStore.scan(from: legacy, home: home.path, now: now)
-    expectEqual(cold.cache.version, 3, "pruning keeps existing cache version")
+    expectEqual(cold.cache.version, 4, "pruning keeps existing cache version")
     expectTrue(cold.dirty, "pruning alone is a cache change")
     expectEqual(cold.cache.files[key]?.seen, (5...12).map { "m\($0):r\($0)" }, "cold file retains only the last eight keys")
     expectEqual(cold.cache.files[key]?.rows, legacy.files[key]?.rows, "pruning does not rebuild historical rows")

@@ -1,0 +1,31 @@
+#!/bin/bash
+# 录动效视频：bash scripts/motion-reel.sh <输出目录> [music] [quota] [cost] [board]；不写场景就全录，几段同时录。
+# REVERIE_THEME / REVERIE_LANG / REVERIE_COST_STYLE / REVERIE_COVER 和出固定图时一样用；REEL_MOTION=gentle 录「减弱动态效果」的样子；REEL_PACE 是放慢几倍来录（默认 4，成片仍是原速）；
+# board（一屏混搭）可用 REEL_SIZE=1280x720 换副屏比例。
+# 需要 ffmpeg。窗口藏在桌面底下，不打扰正在用的屏幕；只用示例数据。
+set -euo pipefail
+[ $# -ge 1 ] || { sed -n '2,4p' "$0" >&2; exit 2; }
+cd "$(dirname "$0")/.."
+B=.codex-build/motion-reel; mkdir -p "$B"
+# 不带优化、只重编改过的文件，第二次起很快。
+{ find app/Sources -name '*.swift' ! -name ReverieApp.swift; echo scripts/motion-reel/main.swift; } | sort > "$B/sources.txt"
+python3 - "$B" <<'PY'
+import json, sys, pathlib
+b = pathlib.Path(sys.argv[1]); m = {"": {"swift-dependencies": str(b / "main.swiftdeps")}}
+for s in (b / "sources.txt").read_text().split():
+    o = str(b / s.replace("/", "_")[:-6]); m[s] = {"object": o + ".o", "swift-dependencies": o + ".swiftdeps", "dependencies": o + ".d"}
+(b / "map.json").write_text(json.dumps(m))
+PY
+xargs swiftc -Onone -incremental -j 4 -module-name ReverieReel -output-file-map "$B/map.json" -emit-dependencies \
+  -target "$(uname -m)-apple-macos14.0" -module-cache-path "$B/cache" -framework SwiftUI -framework AppKit -lsqlite3 -o "$B/reel" < "$B/sources.txt"
+mkdir -p "$1"; OUT="$(cd "$1" && pwd)"; shift
+[ $# -gt 0 ] || set -- music quota cost board
+PIDS=()
+for scene in "$@"; do
+  {
+    REEL="$scene" REEL_OUT="$B/$scene.mov" "$B/reel" | sed "s/^/${scene}：/"
+    ffmpeg -v error -y -i "$B/$scene.mov" -r 60 -c:v libx264 -crf 14 -preset medium -pix_fmt yuv420p -movflags +faststart "$OUT/$scene.mp4"
+    rm -f "$B/$scene.mov"
+  } & PIDS+=($!)
+done
+for pid in "${PIDS[@]}"; do wait "$pid"; done

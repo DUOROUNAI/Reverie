@@ -44,6 +44,16 @@ final class SettingsStore: ObservableObject {
     @Published var costStyle: CostStyle { didSet { b.set(costStyle.rawValue, forKey: "costStyle") } }
     /// 界面语言（中文 / English），见 L10n.swift。
     @Published var language: Lang { didSet { b.set(language.rawValue, forKey: "language"); Lang.current = language } }
+    /// 天气积木的城市；只存本机，不进版式。
+    @Published var weatherPlace: WeatherPlace? {
+        didSet { b.set(weatherPlace.flatMap { try? JSONEncoder().encode($0) }, forKey: "weatherPlace") }
+    }
+    /// 菜单栏那条「开机启动被系统关掉了」点过就不再提，恢复正常后重新算。
+    var loginNoticeSeen: Bool {
+        get { b.object(forKey: "loginNoticeSeen") as? Bool ?? false }
+        set { if newValue != loginNoticeSeen { b.set(newValue, forKey: "loginNoticeSeen") } }
+    }
+    @Published var autoCheckUpdates: Bool { didSet { b.set(autoCheckUpdates, forKey: "autoCheckUpdates") } }
     @Published var idleShowsQuota: Bool { didSet { b.set(idleShowsQuota, forKey: "idleShowsQuota") } }
     /// 音乐页背景里封面色的浓淡。
     @Published var coverTint: CoverTint { didSet { b.set(coverTint.rawValue, forKey: "coverTint"); CoverTint.current = coverTint } }
@@ -92,6 +102,11 @@ final class SettingsStore: ObservableObject {
     @Published var targetDisplayUUID: String? { didSet { b.set(targetDisplayUUID, forKey: "targetDisplayUUID") } }
     /// 老安装升级到带鱼屏版后还没做过换屏判断。
     private(set) var ultrawideMigrationPending = false
+    /// 第一次装、还没看过首次引导。老安装升级不算。
+    @Published private(set) var needsWelcome = false
+    /// 引导窗口弹出来就记下，之后不再弹；提示条留到点「开始使用」。
+    func markWelcomeShown() { b.set(true, forKey: "welcomeDone") }
+    func finishWelcome() { needsWelcome = false; markWelcomeShown() }
     func finishUltrawideMigration() { ultrawideMigrationPending = false; b.set(true, forKey: "ultrawideMigrationDone") }
     @Published var evictorEnabled: Bool { didSet { b.set(evictorEnabled, forKey: "evictorEnabled") } }
     /// 鼠标隔栏开关：老安装迁移保持开启，全新安装默认关闭（避免首次启动就锁死副屏交互）。
@@ -130,6 +145,8 @@ final class SettingsStore: ObservableObject {
         costStyle = CostStyle(rawValue: b.object(forKey: "costStyle") as? String ?? "") ?? .ring
         language = Lang(rawValue: b.object(forKey: "language") as? String ?? "") ?? .zh
         idleShowsQuota = b.object(forKey: "idleShowsQuota") as? Bool ?? false
+        weatherPlace = (b.object(forKey: "weatherPlace") as? Data).flatMap { try? JSONDecoder().decode(WeatherPlace.self, from: $0) }
+        autoCheckUpdates = b.object(forKey: "autoCheckUpdates") as? Bool ?? true
         coverTint = CoverTint(rawValue: b.object(forKey: "coverTint") as? String ?? "") ?? .normal
         musicMiddle = MusicMiddle(rawValue: b.object(forKey: "musicMiddle") as? String ?? "") ?? .lyrics
         let isExistingInstall = b.object(forKey: "targetDisplayUUID") != nil
@@ -137,6 +154,7 @@ final class SettingsStore: ObservableObject {
             || b.object(forKey: "currentPage") != nil
             || b.object(forKey: "boardLayout") != nil
             || b.object(forKey: "quotaItems") != nil
+        needsWelcome = !isExistingInstall && b.object(forKey: "welcomeDone") == nil
         let storedAllowed = b.object(forKey: "allowedSources") as? [String]
         let resolvedAllowed = SourceFilterLogic.migrateAllowedSources(
             storedAllowed: storedAllowed,
@@ -221,6 +239,12 @@ final class SettingsStore: ObservableObject {
                 return current == text
             }), BoardDocument.save(migrated, to: b) { board = migrated }
             b.set(true, forKey: "prefsPlanBadgesMigrated")
+        }
+        if b.object(forKey: "prefsMixedCardDone") == nil {
+            var kept = board
+            if enabledExtraProviders.contains(QuotaProvider.deepseek.rawValue), kept.keepDeepSeekMixed(),
+               BoardDocument.save(kept, to: b) { board = kept }
+            b.set(true, forKey: "prefsMixedCardDone")
         }
         T.customText = textColor
         syncType()
@@ -358,7 +382,8 @@ final class SettingsStore: ObservableObject {
         var value = board
         value.preset = preset
         guard replaceBoard(value) else { return }
-        if preset == .allInOne { enableBoardProviders([.deepseek]) }
+        let used = boardProviders(in: board, profile: boardCanvas.profile)
+        enableBoardProviders(QuotaProvider.allCases.filter { used.contains($0) })
     }
 
     /// 账号页的明确选择优先于版式自动启用；先记决定，再发布正在启用的名单。

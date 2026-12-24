@@ -44,7 +44,7 @@ struct BoardCanvas {
             size = CGSize(width: (768 * ratio).rounded(), height: 768)
         default:
             profile = .portrait
-            size = CGSize(width: 720, height: (720 / max(ratio, 0.4)).rounded())
+            size = CGSize(width: 720, height: (720 / max(ratio, 0.2)).rounded())     // 480×1920 这类长条竖屏也铺满
         }
     }
 
@@ -57,14 +57,19 @@ struct BoardCanvas {
 }
 
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case statusOverview, clock, quotaProvider, musicCover, musicControls, musicLyrics, costOverview, costDetail
+    // 顺序就是积木盒里的顺序。
+    case statusOverview, clock, quotaProvider, resetCountdown, costOverview, costDetail, musicCover, musicControls, musicLyrics
+    case systemStatus, weather, monthCalendar, focusTimer
     var id: Self { self }
     var defaultSurface: WidgetSurface {
         switch self {
-        case .quotaProvider, .costOverview, .costDetail: .card
+        case .quotaProvider, .costOverview, .costDetail, .resetCountdown, .systemStatus, .weather, .monthCalendar, .focusTimer: .card
         default: .transparent
         }
     }
+    var isDesk: Bool { [.systemStatus, .weather, .resetCountdown, .monthCalendar, .focusTimer].contains(self) }
+    /// 大中小三档各有画法的积木，工作台里可以一键换档。
+    var hasTiers: Bool { isDesk || self == .quotaProvider || self == .costDetail }
     var isMusic: Bool { self == .musicCover || self == .musicControls || self == .musicLyrics }
 }
 
@@ -112,6 +117,10 @@ struct WidgetConfig: Codable, Equatable {
     var style: WidgetCostStyle?
     /// 空 = 三家都显示。
     var spendSources: [CostProvider]?
+    /// 空 = 处理器、内存、网络。
+    var systemItems: [SystemItem]?
+    var timerMinutes = 25
+    var timerSound = true
 
     func quotaIDs(global: [String]) -> [String] {
         var seen = Set<String>()
@@ -138,7 +147,8 @@ extension WidgetConfig {
                   cover: o(.cover), showClock: v(.showClock, d.showClock), showAlbum: v(.showAlbum, d.showAlbum),
                   showTranslationToggle: v(.showTranslationToggle, d.showTranslationToggle),
                   displayMode: v(.displayMode, d.displayMode), showTranslation: o(.showTranslation), showRing: v(.showRing, d.showRing),
-                  periodOverride: o(.periodOverride), style: o(.style), spendSources: o(.spendSources))
+                  periodOverride: o(.periodOverride), style: o(.style), spendSources: o(.spendSources),
+                  systemItems: o(.systemItems), timerMinutes: FocusClock.clamp(v(.timerMinutes, d.timerMinutes)), timerSound: v(.timerSound, d.timerSound))
         planBadge = o(.planBadge).flatMap { (text: String) in text.isEmpty ? nil : text }
         planBadgeProvider = planBadge == nil ? nil : (o(.planBadgeProvider) ?? provider)
         // 旧版的「左边贴屏」关掉时，等于这块封面单独选了留边。
@@ -271,12 +281,42 @@ struct MagneticGrid: Codable, Equatable {
         return nil
     }
 
+    /// 大中小三档的格数，取自混搭页里已有的三种格子：额度大卡、右上中卡、角上小块。
+    func tierSpan(_ size: WidgetSize) -> (columns: Int, rows: Int) {
+        switch (columns, size) {
+        case (12..., .small): (2, 1)
+        case (12..., .medium): (4, 1)
+        case (12..., .large): (5, 2)
+        case (6..., .small): (2, 1)
+        case (6..., .medium): (2, 2)
+        case (6..., .large): (3, 3)
+        case (_, .small): (1, 1)
+        case (_, .medium): (2, 1)
+        case (_, .large): (2, 2)
+        }
+    }
+
     func span(for size: WidgetSize, kind: WidgetKind) -> (columns: Int, rows: Int) {
-        switch size {
+        if kind.isDesk { return tierSpan(size) }
+        return switch size {
         case .small: (kind == .musicCover ? (columns >= 12 ? 2 : 1) : min(columns, columns >= 6 ? 2 : 1), 1)
         case .medium: (min(columns, columns >= 12 ? 4 : columns >= 6 ? 3 : 2), min(rows, 2))
         case .large: (min(columns, columns >= 12 ? 5 : columns >= 6 ? 4 : 3), min(rows, rows == 2 ? 2 : 3))
         }
+    }
+}
+
+extension MagneticGrid {
+    /// 正好是哪一档；拖成别的大小时没有。
+    func tier(of slot: GridSlot) -> WidgetSize? {
+        WidgetSize.allCases.first { tierSpan($0) == (slot.colSpan, slot.rowSpan) }
+    }
+
+    /// 换成某一档：原地放得下就不挪，放不下找最近的空位，整页没位置返回空。
+    func retiered(_ widget: BoardWidget, to size: WidgetSize, in widgets: [BoardWidget]) -> GridSlot? {
+        let span = tierSpan(size)
+        return nearest(GridSlot(col: widget.slot.col, row: widget.slot.row, colSpan: span.columns, rowSpan: span.rows),
+                       in: widgets, ignoring: widget.id)
     }
 }
 
@@ -498,24 +538,30 @@ struct BoardLayout: Codable, Equatable {
                 BoardPage(id: "cost", role: .cost, trackMode: track, widgets: costWidgets)]
     }
 
-    private static func mixed(_ profile: BoardProfile) -> BoardPage {
+    /// 0.2.0 前的一屏混搭：右边那张额度卡写死 DeepSeek。只给升级时保住正在用它的版式。
+    static func mixedWithDeepSeek(_ profile: BoardProfile) -> Self {
+        BoardLayout(grid: .standard(profile), pages: [mixed(profile, second: .deepseek)])
+    }
+
+    /// 两张额度卡用新装就能读到的命令行来源（Claude、Codex），不放要另填接口密钥的来源。
+    private static func mixed(_ profile: BoardProfile, second: QuotaProvider = .codex) -> BoardPage {
         let widgets: [BoardWidget]
         switch profile {
         case .ultrawide:
             widgets = [widget(.musicCover, 0, 0, 4, 2), widget(.musicControls, 4, 0, 4, 1), widget(.musicLyrics, 4, 1, 4, 1),
-                       widget(.quotaProvider, 8, 0, 5, 2), widget(.quotaProvider, 13, 0, 4, 1, .deepseek),
+                       widget(.quotaProvider, 8, 0, 5, 2), widget(.quotaProvider, 13, 0, 4, 1, second),
                        widget(.statusOverview, 13, 1, 2, 1), widget(.clock, 15, 1, 2, 1)]
         case .landscape:
             widgets = [widget(.musicCover, 0, 0, 2, 2), widget(.musicControls, 0, 2, 2, 1), widget(.musicLyrics, 0, 3, 4, 1),
-                       widget(.quotaProvider, 2, 0, 2, 3), widget(.quotaProvider, 4, 0, 2, 2, .deepseek),
+                       widget(.quotaProvider, 2, 0, 2, 3), widget(.quotaProvider, 4, 0, 2, 2, second),
                        widget(.statusOverview, 4, 2, 2, 1), widget(.clock, 4, 3, 2, 1)]
         case .square:
             widgets = [widget(.musicCover, 0, 0, 2, 2), widget(.musicControls, 2, 0, 2, 1), widget(.musicLyrics, 2, 1, 2, 1),
-                       widget(.quotaProvider, 0, 2, 2, 2), widget(.quotaProvider, 2, 2, 2, 1, .deepseek),
+                       widget(.quotaProvider, 0, 2, 2, 2), widget(.quotaProvider, 2, 2, 2, 1, second),
                        widget(.statusOverview, 2, 3, 1, 1), widget(.clock, 3, 3, 1, 1)]
         case .portrait:
             widgets = [widget(.musicCover, 0, 0, 1, 2), widget(.musicControls, 1, 0, 1, 1), widget(.musicLyrics, 1, 1, 1, 1),
-                       widget(.quotaProvider, 0, 2, 1, 2), widget(.quotaProvider, 1, 2, 1, 2, .deepseek),
+                       widget(.quotaProvider, 0, 2, 1, 2), widget(.quotaProvider, 1, 2, 1, 2, second),
                        widget(.statusOverview, 0, 4, 1, 1), widget(.clock, 1, 4, 1, 1)]
         }
         return BoardPage(id: "mixed", widgets: widgets)
@@ -558,6 +604,16 @@ struct BoardSettings: Codable, Equatable {
             for i in shelved![key]!.indices { visit(&shelved![key]![i]) }
         }
         return changed
+    }
+
+    /// 升级前一直用着「一屏混搭」原版、又连着 DeepSeek 的：把当时的样子存成草稿，默认卡换成 Codex 后画面不变。
+    mutating func keepDeepSeekMixed() -> Bool {
+        guard preset == .allInOne else { return false }
+        let before = self
+        for profile in BoardProfile.allCases where presetDrafts?[.allInOne]?[profile] == nil {
+            save(BoardLayout.mixedWithDeepSeek(profile), for: profile)
+        }
+        return self != before
     }
 
     func hasShelved(for profile: BoardProfile) -> Bool {

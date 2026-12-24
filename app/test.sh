@@ -2,6 +2,21 @@
 # 运行逻辑测试和内存设置库测试，不启动应用。
 set -e
 cd "$(dirname "$0")"
+# 用法：test.sh（全部）｜test.sh <组名>…（只跑点名的组）｜test.sh --list｜test.sh remote
+# 可选组名只从 Tests/main.swift 的调用行读出（run…Tests() 去掉 run），不另维护名单；
+# 别的写法会读漏，所以直接报错。
+if [ "${1:-}" != "remote" ]; then
+  odd=$(grep -vE '^[[:space:]]*(//.*)?$|^run[A-Za-z0-9_]+Tests\(\)$' Tests/main.swift || true)
+  if [ -n "$odd" ]; then echo "FAIL: Tests/main.swift 每行只能是一个 run…Tests() 调用或注释：$odd" >&2; exit 1; fi
+  NAMES=$(sed -nE 's/^run([A-Za-z0-9_]+Tests)\(\)$/\1/p' Tests/main.swift)
+  if [ "${1:-}" = "--list" ]; then printf '%s\n' "$NAMES"; exit; fi
+  for name in "$@"; do
+    if ! printf '%s\n' "$NAMES" | grep -Fxq -- "$name"; then
+      printf 'FAIL: 没有测试组「%s」。可用组名：\n%s\n' "$name" "$NAMES" >&2
+      exit 1
+    fi
+  done
+fi
 mkdir -p .build/module-cache .build/swift-module-cache
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/module-cache"
 export SWIFT_MODULE_CACHE_PATH="$PWD/.build/swift-module-cache"
@@ -37,6 +52,15 @@ if [ -n "$bad" ]; then echo "FAIL: 这些界面文字没写英文，改成 L(\"�
 SOURCES=()
 while IFS= read -r f; do SOURCES+=("$f"); done < <(find Sources -name '*.swift' ! -path 'Sources/App/ReverieApp.swift' | sort)
 TESTS=()
-while IFS= read -r f; do TESTS+=("$f"); done < <(find Tests -name '*.swift' | sort)
-swiftc -lsqlite3 "${SOURCES[@]}" "${TESTS[@]}" -o .build/reverie-tests
-.build/reverie-tests
+while IFS= read -r f; do TESTS+=("$f"); done < <(find Tests -name '*.swift' ! -path 'Tests/main.swift' | sort)
+# 每次运行各用自己的目录放入口和可执行文件，同时跑几份才不会互相覆盖；退出时删掉。
+RUN_DIR=$(mktemp -d "$PWD/.build/run.XXXXXX")
+trap 'rm -rf "$RUN_DIR"' EXIT
+MAIN=Tests/main.swift
+if [ "$#" -gt 0 ]; then
+  # 点名时另写一份只调这几组的入口（文件名必须是 main.swift）。
+  MAIN="$RUN_DIR/main.swift"
+  printf 'run%s()\n' "$@" > "$MAIN"
+fi
+swiftc -j 4 -lsqlite3 "${SOURCES[@]}" "${TESTS[@]}" "$MAIN" -o "$RUN_DIR/reverie-tests"
+"$RUN_DIR/reverie-tests"

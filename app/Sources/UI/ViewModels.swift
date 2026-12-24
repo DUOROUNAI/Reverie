@@ -7,6 +7,43 @@ struct LyricLine: Equatable {
     var translation: String? = nil
 }
 
+/// 歌词换句的时间点。副屏按这些时刻重画，不再等每秒一次的刷新，所以不会晚。
+enum LyricClock {
+    /// 比歌词时间提前这么多开始滚，滚到位时正好唱到。
+    static let lead = 0.25
+
+    static func index(in lines: [LyricLine], elapsed: Double) -> Int? {
+        guard !lines.isEmpty else { return nil }
+        return max(0, (lines.firstIndex { $0.time > elapsed + lead } ?? lines.count) - 1)
+    }
+
+    /// 从 `now` 往后每次换句的时刻。
+    static func switches(in lines: [LyricLine], elapsed: Double, rate: Double, now: Date) -> [Date] {
+        guard rate > 0 else { return [] }
+        return lines.compactMap { line in
+            let wait = (line.time - lead - elapsed) / rate
+            return wait > 0 ? now.addingTimeInterval(wait + 0.005) : nil
+        }
+    }
+}
+
+/// 换歌后上一首的封面还能留多久：从它第一次过期算起，连着换几首也不重新计时。
+/// 时刻一律用开机以来的秒数，改系统时间不影响。
+struct CoverHold {
+    static let limit: TimeInterval = 2.5
+    private var since: TimeInterval?
+    var isStale: Bool { since != nil }
+
+    /// 又换歌了。返回离最后期限还有几秒。
+    mutating func begin(at now: TimeInterval) -> TimeInterval {
+        let start = since ?? now
+        since = start
+        return max(0, Self.limit - (now - start))
+    }
+    func isOver(at now: TimeInterval) -> Bool { since.map { now - $0 > Self.limit - 0.05 } ?? false }
+    mutating func end() { since = nil }
+}
+
 /// 从封面取出的颜色：氛围光与进度条渐变。
 struct AlbumPalette: Equatable {
     var glow: Color
@@ -35,6 +72,7 @@ struct MusicVM {
     var palette = AlbumPalette.neutral
     var backdrop: CoverBackdrop? = nil
     var lyrics: [LyricLine] = []
+    var lyricsPending = false       // 刚换歌，歌词还在查
     var currentLine: Int? = nil
     var identity: TrackIdentity? = nil   // 界面显示的这首歌；点按钮时用它核对
     var now = Date()
@@ -157,6 +195,7 @@ enum TimeText {
     static func monthDay(_ d: Date) -> String {
         formatter("M月d日", "MMM d").string(from: d)
     }
+    static func month(_ d: Date) -> String { formatter("M月", "MMMM").string(from: d) }
     static func date(_ d: Date) -> String {
         Lang.current == .en ? weekday(d) + ", " + monthDay(d) : monthDay(d) + " " + weekday(d)
     }
@@ -175,6 +214,13 @@ enum TimeText {
         guard let at = QuotaNumbers.reset(at), let mins = QuotaNumbers.minutes(at.timeIntervalSince(now)) else { return "" }
         if mins >= 1440 { return L("\(mins / 1440) 天 \(mins % 1440 / 60) 小时", "\(mins / 1440)d \(mins % 1440 / 60)h") }
         if mins >= 60 { return L("\(mins / 60) 小时 \(mins % 60) 分", "\(mins / 60)h \(mins % 60)m") }
+        return L("\(mins) 分钟", "\(mins) min")
+    }
+    /// 一格宽的积木只写最大的那一档：「2 天」「3 小时」「8 分钟」。
+    static func leftBrief(until at: Date, now: Date) -> String {
+        guard let at = QuotaNumbers.reset(at), let mins = QuotaNumbers.minutes(at.timeIntervalSince(now)) else { return "" }
+        if mins >= 1440 { return L("\(mins / 1440) 天", "\(mins / 1440)d") }
+        if mins >= 60 { return L("\(mins / 60) 小时", "\(mins / 60)h") }
         return L("\(mins) 分钟", "\(mins) min")
     }
     static func ago(_ minutes: Int) -> String {

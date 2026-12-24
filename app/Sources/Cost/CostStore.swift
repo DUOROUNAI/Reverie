@@ -85,7 +85,8 @@ final class CostStore: ObservableObject {
         }
     }
     struct Cache: Codable {
-        var version = 3
+        // 4：12-17 版本的共同前缀去重状态（cuts/retryCopies）有漏洞，升级时全量重扫重建。
+        var version = 4
         var pricing = Pricing.version
         var timeZone: String? = CostParse.timeZone.identifier
         var files: [String: FileState] = [:]

@@ -167,12 +167,12 @@ func testTimeZoneAwarenessAndCacheCompatibility() {
     CostParse.timeZone = TimeZone(identifier: "America/New_York")!
     expectEqual(CostParse.dayKey(instant), 20261207, "15:30Z is still Dec 7 in New York")
 
-    let legacyCache = CostStore.Cache(version: 3, pricing: Pricing.version, timeZone: nil, files: [:], dynamicPrices: [:])
+    let legacyCache = CostStore.Cache(version: CostStore.Cache().version, pricing: Pricing.version, timeZone: nil, files: [:], dynamicPrices: [:])
     expectTrue(CostStore.cacheCompatible(legacyCache, currentTimeZone: "Asia/Tokyo"),
                "legacy cache without timeZone stays valid in Tokyo")
     expectFalse(CostStore.cacheCompatible(legacyCache, currentTimeZone: "America/New_York"),
                 "legacy Tokyo cache invalidates outside Tokyo")
-    let nyCache = CostStore.Cache(version: 3, pricing: Pricing.version, timeZone: "America/New_York", files: [:], dynamicPrices: [:])
+    let nyCache = CostStore.Cache(version: CostStore.Cache().version, pricing: Pricing.version, timeZone: "America/New_York", files: [:], dynamicPrices: [:])
     expectTrue(CostStore.cacheCompatible(nyCache, currentTimeZone: "America/New_York"),
                "matching timeZone cache is reused")
     expectFalse(CostStore.cacheCompatible(nyCache, currentTimeZone: "Asia/Shanghai"),

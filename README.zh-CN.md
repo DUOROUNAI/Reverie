@@ -8,7 +8,7 @@
 
 一个 macOS 菜单栏小程序，把一块小副屏变成「正在播放」面板和 AI 用量面板。
 
-<p align="center"><img src="docs/screenshots/music.png" width="100%" alt="音乐页：封面、歌名、进度、播放控制和同步歌词"></p>
+<p align="center"><img src="docs/screenshots/music.gif" width="100%" alt="音乐页：封面、歌名、进度、播放控制和同步歌词"></p>
 <p align="center"><img src="docs/screenshots/quota.zh.png" width="100%" alt="额度页：Claude、Codex、Antigravity 的额度圆环和订阅档位"></p>
 <p align="center"><img src="docs/screenshots/cost.zh.png" width="100%" alt="消费页：总环和三家各模型花费、按天柱状图"></p>
 
@@ -22,7 +22,11 @@
 
 ## 什么尺寸的屏都行，版式自己摆
 
-按 2304×528 的带鱼副屏设计。换成别的屏（16:9、4:3、竖屏……）时，页面排在磁吸格子上，你可以在主屏的**版式工作台**里自己摆：拖动积木、拉边改大小、点空格上的「＋」加一块。预览就是副屏本身，按真实尺寸画。
+按 2304×528 的带鱼副屏设计。换成别的屏（16:9、4:3、竖屏……）时，页面排在磁吸格子上，你可以在主屏的**版式工作台**里自己摆：从积木盒拖一块进画面、拉边改大小、拖着换位置。预览就是副屏本身，按真实尺寸画。从 800×480 的小屏、1920×480 和 2560×720 的长条屏，到 480×1920 的竖条屏，都按屏幕比例铺满。
+
+积木有 13 块：额度卡、额度重置倒计时、消费总额、消费明细、封面、音乐控制、歌词与频谱、今日速览、时钟、天气、月历、电脑状态（处理器、内存、网速、磁盘、电池）、专注计时。其中额度卡、重置倒计时、消费明细、天气、月历、电脑状态和专注计时都有大、中、小三种排法，工作台里点一下就换。
+
+<p align="center"><img src="docs/screenshots/widgets.zh.png" width="100%" alt="用专注计时、电脑状态、天气、重置倒计时和月历拼出的一页"></p>
 
 <p align="center"><img src="docs/screenshots/studio.zh.png" width="80%" alt="设置里的版式工作台：额度页实时预览和带缩略图的积木盒"></p>
 <p align="center"><img src="docs/screenshots/grid.zh.png" width="60%" alt="16:9 屏上的额度页，淡粉主题"></p>
@@ -35,7 +39,13 @@
 
 ## 安装
 
-从源码编译。需要：macOS 14+（真实频谱要 14.2+，编译要 14.2 以上的 SDK）、Xcode Command Line Tools、`cmake`；额度和消费页还需要已登录的 [Claude Code](https://claude.com/claude-code)、[Codex CLI](https://github.com/openai/codex) 和 / 或 Antigravity（`agy`）。
+**[下载最新安装包](https://github.com/Rurutia-Artemis/Reverie/releases/latest)**（`Reverie-*.dmg`，macOS 14 以上，Apple 芯片和 Intel 都能用）：打开后把 Reverie 拖进「应用程序」，双击就能运行。安装包经过苹果公证，不会被系统拦下。
+
+第一次打开会检测副屏并弹出版式工作台，选一套版式就能用；还没接副屏也可以先用模拟屏看效果。开机自启在 设置 → 屏幕与通用 里开。额度和消费页要用到已登录的 [Claude Code](https://claude.com/claude-code)、[Codex CLI](https://github.com/openai/codex) 或 Antigravity（`agy`），只用音乐页就不需要。真实频谱需要 macOS 14.2 以上。
+
+### 从源码编译
+
+需要 Xcode Command Line Tools（macOS 14.2 以上的 SDK）。
 
 ```bash
 git clone https://github.com/Rurutia-Artemis/Reverie.git
@@ -52,9 +62,13 @@ bash scripts/install.sh app/Reverie.app --enable-autostart  # 首次安装：装
 
 第一次运行会自动选最小的那块**外接非主屏**（跳过笔记本自带屏）并记住，可以在 设置 → 屏幕与通用 里改；鼠标隔栏与全局翻页快捷键 `⌥↑ / ⌥↓` 新装默认关闭，按需在设置里打开即可。
 
+只支持 macOS：界面和系统接入都用 SwiftUI / AppKit 写，Windows 版要重写，欢迎有兴趣的人移植（注意许可证不许商用）。
+
 **副屏硬件提醒**：副屏需要能被 macOS 识别为标准扩展显示器，优先推荐 HDMI 或 USB-C 视频直连的小屏（如便携屏、带鱼条形屏、随航 iPad 等）；部分仅靠 USB 传图且需专用驱动的百元机箱屏可能无法直接免驱使用。
 
 ### 卸载
+
+用安装包装的：在 设置 → 屏幕与通用 关掉开机自启，退出 Reverie，把「应用程序」里的 Reverie 拖进废纸篓。从源码装的：
 
 ```bash
 launchctl bootout "gui/$(id -u)/com.local.reverie" 2>/dev/null || true
@@ -75,7 +89,7 @@ defaults delete com.local.reverie 2>/dev/null || true
 
 - **辅助功能** — 用于把落到副屏的其它窗口挪回主屏，以及（开启鼠标隔栏时）防止光标进入副屏。
 - **系统录音** — 仅在你手动切换到「真实频谱」模式时才触发；只监听正在播放的音乐应用（网易云音乐或 Apple Music），不录音、不存盘。歌词模式或无歌词时绝不触发。
-- **登录项** — 开了开机自启才会有。
+- **登录项** — 开了开机自启才会有。要是在系统设置里把它关掉了，菜单栏会提醒。
 
 ## 隐私
 
@@ -85,6 +99,8 @@ defaults delete com.local.reverie 2>/dev/null || true
 - 歌词和高清封面按「歌名 + 歌手」向网易云公开接口取。
 - 额度靠起 `claude -p`（控制请求 `get_usage`，不发提问、不耗额度）、`codex app-server`（`account/rateLimits/read`）和 `agy usage --json` 读取。Reverie 不使用也不保存它们的令牌。为了拿 Claude 的订阅倍数，会用 `/usr/bin/security` 读 Claude Code 存在钥匙串里的凭证项，只取档位字段，里面的令牌不使用、不缓存、不写日志；档位铭牌也可以在 设置 → 账号 里手选。
 - 可选的额度接口用你填的密钥调各家自己的接口；密钥只存在 macOS 钥匙串，不进设置、版式或日志。
+- 天气来自 [Open-Meteo](https://open-meteo.com)（CC BY 4.0），只发城市坐标（两位小数）。搜城市时把输入的城市名发给 Open-Meteo 和苹果的地名查询，不用定位。没选城市就不联网。
+- 每天向 GitHub 问一次有没有新版本，只提醒，不自动下载；在 设置 → 屏幕与通用 里可以关。
 - 消费由 `~/.claude/projects/**/*.jsonl`、`~/.codex/sessions/**/*.jsonl`、`~/.codex/archived_sessions/**/*.jsonl` 和 Antigravity 本机会话库（只读）算出，价格来自 [models.dev](https://models.dev)；增量缓存在 `~/Library/Application Support/Reverie/`。
 - **设置 → 额度与消费 → 消费账号** 默认合并，可分别筛选三家的账号、设置本机别名，或为独立账号添加配置目录。自动纳入 Orca 的本地 Antigravity 会话库；有对应的会话和轮次元数据时，按匿名账号归属。未识别的记录仍计入合计，缺价请求只提示、不折算。不合并订阅额度。
 
@@ -103,6 +119,7 @@ swift scripts/check-window.swift                              # 副屏上现在�
 
 - [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) — macOS 15.4+ 上读「正在播放」
 - [CodexBar](https://github.com/steipete/CodexBar) — 命令行探测方式和价格表的参考
+- 天气数据：[Open-Meteo](https://open-meteo.com)（CC BY 4.0）
 - 字体：阿里妈妈方圆体（Alimama FangYuanTi VF），版权归淘宝（中国）软件有限公司，按其免费商用许可内嵌；日文假名用 M PLUS Rounded 1c（SIL Open Font License）
 
 与 Anthropic、OpenAI、Google、网易及上面提到的各家服务均无关联；各名称是其所有者的商标。

@@ -234,11 +234,9 @@ extension CostStore {
     private static func sharedBytes(_ file: FileState, url: URL, peer: FileState, other: URL) -> Int? {
         let limit = min(file.parsed, peer.parsed)
         if limit == 0 || (file.prefixSHA256 != nil && file.prefixSHA256 == peer.prefixSHA256) { return limit }
-        let longer = file.parsed > peer.parsed ? url : other
-        let shorter = file.parsed > peer.parsed ? peer : file
-        if file.parsed != peer.parsed, let digest = shorter.prefixSHA256,
-           JSONLReader.Fingerprint.prefix(url: longer, through: limit)?.hash.digest == digest { return limit }
-        return JSONLReader.sharedPrefix(url, other, through: limit)
+        // 比较与核验在同一次读取里完成：两边各自已解析区间的摘要都与自己的快照一致才有结果，否则回退重试。
+        return JSONLReader.sharedPrefix(url, parsed: file.parsed, digest: file.prefixSHA256,
+                                        other, parsed: peer.parsed, digest: peer.prefixSHA256)
     }
 
     static func reconcileCopies(_ result: inout ScanResult, original: [String: FileState],

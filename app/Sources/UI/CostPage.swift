@@ -93,9 +93,11 @@ enum Money {
     /// $412 / $96.3 / $4.20：大数取整，小数保留一到两位。
     static func text(_ v: Double) -> String { "$" + bare(v) }
     /// 不带 $ 的写法（圆环中间用）。
-    static func bare(_ v: Double) -> String {
-        if v >= 100 { return String(Int(v.rounded())) }
-        if v >= 10 { return String(format: "%.1f", v) }
+    /// `goal`：数字滚动时的终值。中途按终值的小数位写，不会从 0.00 跳成 291。
+    static func bare(_ v: Double, goal: Double = 0) -> String {
+        let scale = max(v, goal)
+        if scale >= 100 { return String(Int(v.rounded())) }
+        if scale >= 10 { return String(format: "%.1f", v) }
         return String(format: "%.2f", v)
     }
     static func tokens(_ n: Int) -> String {
@@ -128,8 +130,8 @@ extension CostVM.Provider {
 let costShades: [Double] = [1, 0.58, 0.32, 0.18]
 
 /// 「$1536」：$ 小一号、细一点，数字本身粗。
-func costMoney(_ v: Double, _ size: CGFloat) -> Text {
-    num("$", (size * 0.6).rounded(), weight: .semibold) + num(v <= 0 ? "0" : Money.bare(v), size, weight: .heavy)
+func costMoney(_ v: Double, _ size: CGFloat, goal: Double = 0) -> Text {
+    num("$", (size * 0.6).rounded(), weight: .semibold) + num(v <= 0 ? "0" : Money.bare(v, goal: goal), size, weight: .heavy)
 }
 /// 来源金额：上浅下深的来源色；这段时间没用时灰掉。
 func costProviderStyle(_ p: CostVM.Provider) -> AnyShapeStyle {
@@ -209,7 +211,8 @@ struct PeriodSwitch: View {
                 Button { onSelect(p) } label: {
                     tx(p.title, T.Size.meta, bold: p == active)
                         .foregroundStyle(p == active ? T.text : T.text2)
-                        .padding(.horizontal, 18).padding(.vertical, 6)
+                        // 英文「7 days / Month」比中文宽，内边距收一点，整条不伸出左栏、不碰到卡片。
+                        .padding(.horizontal, Lang.current == .en ? 9 : 18).padding(.vertical, 6)
                         .background(Capsule().fill(p == active ? T.ink(0.14) : .clear))
                         .contentShape(Rectangle().inset(by: -16))
                 }

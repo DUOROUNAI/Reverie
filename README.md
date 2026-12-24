@@ -6,7 +6,7 @@
 
 A macOS menu-bar app that turns a small secondary display into a now-playing panel and an AI-usage dashboard.
 
-<p align="center"><img src="docs/screenshots/music.png" width="100%" alt="Music page: cover art, title, progress, controls and synced lyrics"></p>
+<p align="center"><img src="docs/screenshots/music.gif" width="100%" alt="Music page: cover art, title, progress, controls and synced lyrics"></p>
 <p align="center"><img src="docs/screenshots/quota.png" width="100%" alt="Usage page: Claude, Codex and Antigravity rate-limit rings with plan badges"></p>
 <p align="center"><img src="docs/screenshots/cost.png" width="100%" alt="Spend page: total ring and per-model spend with daily bars for Claude, Codex and Antigravity"></p>
 
@@ -20,7 +20,11 @@ Themes: dark, light, butter, pink, or follow the system. Defaults to Chinese UI 
 
 ## Any screen size, your own layout
 
-Designed on a 2304×528 ultrawide bar display. On any other display (16:9, 4:3, portrait …) the pages are laid out on a snap grid, and you can rearrange them in the **Layout Studio** on your main screen: drag widgets, pull an edge to resize, click "＋" on an empty cell to add one. The preview is the panel itself, drawn at the real size.
+Designed on a 2304×528 ultrawide bar display. On any other display (16:9, 4:3, portrait …) the pages are laid out on a snap grid, and you can rearrange them in the **Layout Studio** on your main screen: drag a widget in from the box, pull an edge to resize, drag to move. The preview is the panel itself, drawn at the real size. Layouts fill the screen on anything from an 800×480 mini display to 1920×480 and 2560×720 bars and 480×1920 portrait strips.
+
+There are 13 widgets: provider limits, next resets, spend total, spend detail, cover, player, lyrics and spectrum, status overview, clock, weather, month calendar, system status (CPU, memory, network, disk, battery) and a focus timer. Provider limits, spend detail, next resets, weather, calendar, system status and the focus timer each have a small, medium and large design; switch with one click in the studio.
+
+<p align="center"><img src="docs/screenshots/widgets.png" width="100%" alt="A page built from the focus timer, system status, weather, next resets and calendar widgets"></p>
 
 <p align="center"><img src="docs/screenshots/studio.png" width="80%" alt="Layout Studio in Settings: live preview of the Usage page and a widget box with thumbnails"></p>
 <p align="center"><img src="docs/screenshots/grid.png" width="60%" alt="The Usage page laid out on a 16:9 display in the pink theme"></p>
@@ -33,7 +37,13 @@ Designed on a 2304×528 ultrawide bar display. On any other display (16:9, 4:3, 
 
 ## Install
 
-Reverie is built from source. Requirements: macOS 14+ (the live spectrum needs 14.2+, and building needs the 14.2+ SDK), Xcode Command Line Tools, `cmake`, and — for the usage / spend pages — [Claude Code](https://claude.com/claude-code), [Codex CLI](https://github.com/openai/codex) and / or Antigravity (`agy`) logged in.
+**[Download the latest release](https://github.com/Rurutia-Artemis/Reverie/releases/latest)** (`Reverie-*.dmg`, macOS 14 or later, Apple silicon and Intel). Open it, drag Reverie into Applications, and run it. The app is notarized by Apple, so it opens without a security warning.
+
+On first launch Reverie finds your second display and opens the Layout Studio: pick a preset and you're done. No second display yet? Preview everything on a simulated one. Turn on launch at login in Settings → Display & System. The usage and spend pages need [Claude Code](https://claude.com/claude-code), [Codex CLI](https://github.com/openai/codex) or Antigravity (`agy`) logged in; the music page needs nothing. The live spectrum needs macOS 14.2 or later.
+
+### Build from source
+
+You need the Xcode Command Line Tools (macOS 14.2 SDK or later).
 
 ```bash
 git clone https://github.com/Rurutia-Artemis/Reverie.git
@@ -50,9 +60,13 @@ Why the certificate: macOS ties Accessibility grants to the signing identity. A 
 
 First launch picks the smallest **external** non-primary display (skipping a laptop's built-in screen) and remembers it. Change it in Settings → Display & System. Pointer lock and global `⌥↑ / ⌥↓` page shortcuts are off by default on fresh installs and can be toggled in Settings.
 
+macOS only: the interface and system integration are SwiftUI and AppKit, so a Windows version would be a rewrite. Ports are welcome under the same noncommercial license.
+
 **Display hardware note**: the secondary screen must be recognized by macOS as a standard extended display (HDMI or USB-C video displays, ultrawide bar displays, Sidecar iPads, etc.). Budget USB-only screens that rely on proprietary vendor drivers may not work out of the box.
 
 ### Uninstall
+
+Installed from the DMG: turn off launch at login in Settings → Display & System, quit Reverie, and move it from Applications to the Trash. Built from source:
 
 ```bash
 launchctl bootout "gui/$(id -u)/com.local.reverie" 2>/dev/null || true
@@ -81,6 +95,8 @@ Everything runs locally.
 
 - Now-playing data comes from macOS MediaRemote via [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter).
 - Lyrics and hi-res covers are fetched from NetEase's public API by title + artist.
+- Weather comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Only the city's coordinates, rounded to two decimals, are sent. Searching for a city sends the name you type to Open-Meteo and Apple's place lookup; your location is never used. With no city chosen, nothing is requested.
+- Once a day Reverie asks GitHub whether there is a newer release. It only tells you, it never downloads anything. Turn it off in Settings → Display & System.
 - Usage is read by spawning `claude -p` (control request `get_usage`; no prompt is sent, no quota is used), `codex app-server` (`account/rateLimits/read`) and `agy usage --json`. Reverie does not use or store their tokens. For the Claude plan multiplier it reads the Keychain item Claude Code stores (via `/usr/bin/security`) and keeps only the tier field; the token in that item is never used, cached or logged. You can also pick the plan badge by hand in Settings → Accounts.
 - Optional usage APIs call each provider's own endpoint with the key you enter; keys live only in the macOS Keychain, never in settings, layouts or logs.
 - Spend is computed from `~/.claude/projects/**/*.jsonl`, `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/**/*.jsonl` and Antigravity's local session database (read-only), with prices from [models.dev](https://models.dev); an incremental cache lives in `~/Library/Application Support/Reverie/`.
@@ -101,6 +117,7 @@ swift scripts/check-window.swift                              # what is on the t
 
 - [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) — now-playing on macOS 15.4+
 - [CodexBar](https://github.com/steipete/CodexBar) — reference for the CLI probes and pricing table
+- Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0)
 - Fonts: 阿里妈妈方圆体 (Alimama FangYuanTi VF) © Taobao (China) Software Co., Ltd., bundled under its free commercial license; M PLUS Rounded 1c (SIL Open Font License) for Japanese kana
 
 Not affiliated with Anthropic, OpenAI, Google, NetEase or any provider listed above; names are trademarks of their owners.
