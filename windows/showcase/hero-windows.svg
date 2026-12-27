@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
   <title id="title">Reverie for Windows</title>
-  <desc id="desc">Windows 音响副屏。音乐、壁纸时钟、日常工具与可选的 AI 用量面板。</desc>
+  <desc id="desc">Windows 版在 macOS 原作的基础上新增壁纸轮播、桌宠联动、副屏校色和主屏模拟器。</desc>
   <!-- Windows adaptation of assets/readme/hero.svg by Rurutia-Artemis, PolyForm Noncommercial 1.0.0 -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -40,10 +40,10 @@
   <g id="title-block" transform="translate(64 58)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">
     <text x="0" y="0" font-size="18" font-weight="600" letter-spacing="3" fill="#9C9CA3">WINDOWS  x64   /   0.2.0-PREVIEW.2</text>
     <text x="-4" y="98" font-size="104" font-weight="800" letter-spacing="-3" fill="#F5F5F7">Reverie<tspan dx="22" font-size="42" letter-spacing="-1" font-weight="500" fill="#FFD9A8">for Windows</tspan></text>
-    <text x="0" y="152" font-size="30" font-weight="500" fill="#F5F5F7">听歌时，歌词跟着旋律走。</text>
-    <text x="0" y="192" font-size="30" font-weight="500" fill="#F5F5F7">安静时，给桌上留一片海。</text>
+    <text x="0" y="152" font-size="30" font-weight="500" fill="#F5F5F7">让动态壁纸参与轮播。</text>
+    <text x="0" y="192" font-size="30" font-weight="500" fill="#F5F5F7">让时钟给桌宠让路。</text>
     <g transform="translate(62 264)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" fill="#9C9CA3">
-      <text x="0" y="0">31 种积木  ·  壁纸轮播  ·  主屏模拟器</text>
+      <text x="0" y="0">Windows 新增  ·  18 种扩展积木</text>
     </g>
     <!-- sunset motif from the app icon -->
     <g transform="translate(0 258)">

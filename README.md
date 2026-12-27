@@ -2,38 +2,40 @@
   <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0-preview.2">下载 Windows x64 预览版</a></strong>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
 </p>
 
+<p align="center"><strong>Windows 版新增</strong>　Wallpaper Engine 轮播 · Coopanion 桌宠联动 · 副屏校色 · 主屏模拟器</p>
+
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/listening-mobile.png">
-    <img src="windows/showcase/pages/listening.png" width="100%" alt="Reverie for Windows · Windows 新增网易云后台拖动进度、停歌回到壁纸时钟，以及跟随本机的主屏模拟器。">
+    <img src="windows/showcase/pages/listening.png" width="100%" alt="Reverie for Windows 新增 Wallpaper Engine 动态壁纸轮播、Coopanion 桌宠联动和主屏模拟器。可在副屏直接测试，也可在主屏预览。">
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/wallpaper-mobile.png">
-    <img src="windows/showcase/pages/wallpaper.png" width="100%" alt="壁纸和场景 · 可从 Wallpaper Engine 搜索或选择壁纸，调取景和静音。按前台应用切页或调暗，动态壁纸还能单独做积木。">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 760px)" srcset="windows/showcase/pages/companions-mobile.png">
-    <img src="windows/showcase/pages/companions.png" width="100%" alt="桌宠与用量 · 时钟避让桌宠，Coopanion 按桌宠显示模型和开销。DeepSeek 独立记账，Spend 统计本机 Token，Usage 看额度。">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 760px)" srcset="windows/showcase/pages/widgets-mobile.png">
-    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作与移植 · macOS 和 Windows 的日常积木同屏对照。13 种原作积木之外，另有日常工具 6 种、动态壁纸 1 种、独立账本 6 种和桌宠 5 种。">
+    <img src="windows/showcase/pages/wallpaper.png" width="100%" alt="Windows 新增壁纸与场景。搜索创意工坊、单独关闭壁纸声音、拖动时钟位置，按前台应用切页或调暗。">
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/studio-mobile.png">
-    <img src="windows/showcase/pages/studio.png" width="100%" alt="版式与外观 · 在主屏试排布局，选择磨砂、丝绒或极光，调节积木透明度。用两块屏上的色卡校正副屏冷暖和色调。">
+    <img src="windows/showcase/pages/studio.png" width="100%" alt="Windows 新增副屏校色、磨砂、丝绒和极光材质。在原作工作台中也能选用 Windows 扩展积木。">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 760px)" srcset="windows/showcase/pages/companions-mobile.png">
+    <img src="windows/showcase/pages/companions.png" width="100%" alt="Windows 新增 DeepSeek 和 Coopanion 独立账本。原作 Spend 改用本机 Token，Usage 按模型查看额度。">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 760px)" srcset="windows/showcase/pages/widgets-mobile.png">
+    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作和适配画面对照。原作 13 种积木，Windows 另加日常工具 6 种、动态壁纸 1 种、独立账本 6 种、桌宠 5 种。">
   </picture>
 </p>
 
@@ -43,16 +45,17 @@
 
 从[发行页](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0-preview.2)下载 **Reverie-0.2.0-preview.2-win-x64.exe**。适用于 Windows 10 版本 2004 及以上的 x64 设备（含 Windows 11），需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。安装器尚未签名，同页提供 SHA-256 校验文件。
 
-- **有音响屏**　把 Windows 显示模式设为「扩展」，打开 **Reverie**，选中副屏。想只看音乐和壁纸，选「氛围模式」和「带时钟」，轮播只留音乐和时钟，关闭「显示 AI 用量和桌宠」后应用。以后可从系统托盘打开设置。
-- **先用主屏**　打开 **Reverie Simulator** 看离线示例。「跟随本机」读取已保存的设置，播放键和进度条会控制真实播放器。试排后点「送到工作台」，再点「应用到副屏」才会改变正式布局。[模拟器指南](windows/docs/preview-20261226.md)
+**选一种方式开始测试**
+
+- **直接在副屏测试**　按 `Win + P` 选择「扩展」。打开 **Reverie**，选中目标屏幕。只想看壁纸、时钟和音乐，可以选「氛围模式」，关闭「显示 AI 用量和桌宠」后应用。在「壁纸与轮播」点「试放 30 秒」就能先看实屏效果，按 `Esc` 可提前结束。
+- **在主屏用模拟器测试**　打开 **Reverie Simulator** 看离线示例。「跟随本机」读取已保存的设置，播放键和进度条会控制真实播放器。试排后点「送到工作台」，再点「应用到副屏」才会改变正式布局。[模拟器指南](windows/docs/preview-20261226.md)
 
 <details>
-<summary><strong>Windows 版多了哪些玩法？</strong>　查看设置入口和使用条件</summary>
+<summary><strong>在哪里打开 Windows 版的特色功能？</strong>　壁纸、桌宠、场景和校色</summary>
 
-- **音乐播放**　保留原作的封面、同步歌词、翻译和真实频谱。Windows 增加高清封面缓存和网易云后台定位，松开进度条后等待播放器确认。无法识别界面时会停止跳转。播放器没开时，可尝试从面板唤起。暂停的曲目在本次运行中保留。
 - **壁纸与轮播**　开启「播放时优先显示音乐」。壁纸可以独立成页、铺在音乐页下面，或放进一块积木。支持内置、本地图片与视频、Wallpaper Engine 已安装项目、本机收藏、Steam 公开收藏和创意工坊搜索。订阅与下载在 Steam 完成。不同项目支持的背景方式、取景和静音范围有差异。
 - **日常与场景**　可设空闲 5、15 或 30 分钟后回到壁纸，夜里自动调暗，或按前台程序名切换到指定页面。观影时可保持当前页并调暗。按 `Ctrl + Alt + PgUp / PgDn` 手动翻页。
-- **桌宠联动**　「时钟避让桌宠」会临时移动时钟，保留你存好的位置。收到[桌宠状态信号](windows/docs/presence.md)后，还能随睡眠调暗、在思考时显示模型色光点。状态信号需要桌宠端另行提供。
+- **Coopanion 桌宠联动**　在「日常与场景」启用「时钟避让桌宠」。桌宠经过时，时钟会暂时挪开，随后回到原位。收到[桌宠状态信号](windows/docs/presence.md)后，还能随睡眠调暗、在思考时显示模型色光点。状态信号需要桌宠端另行提供。
 - **屏幕与通用**　普通窗口避让和光标锁可以分开设置，桌宠仍能走上副屏。校色按目标屏保存，仅影响应用支持的画面。
 - **外观与字体**　窗口和副屏可以共用材质，积木和积木盒的透明度可分开调。分享主题时可以选择附带已保存的版式。
 
@@ -75,6 +78,19 @@
 </details>
 
 <details>
+<summary><strong>音乐页沿用了哪些原作功能？</strong>　播放控制、进度条和待机画面</summary>
+
+![Windows 音乐页示例，沿用原作的封面、播放区和歌词布局](windows/showcase/playing.png)
+
+| 功能 | macOS 原作 v0.2.0 | Windows 版的变化 |
+| --- | --- | --- |
+| 听歌 | 已有封面、播放与暂停、切歌、滚动歌词、翻译和真实频谱 | 通过 Windows 媒体会话接入播放器，可尝试唤起已启用的播放器 |
+| 进度 | 原作[进度条](app/Sources/UI/Components.swift#L351-L379)显示时间和播放位置 | 在支持的网易云版本中可拖动定位，松手后等待播放器确认。无法确认进度条位置时停止跳转 |
+| 待机 | 已有[待机时钟](app/Sources/UI/MusicPage.swift#L70-L83)，也能[空闲切到额度页、恢复播放时切回](app/Sources/App/AppDelegate.swift#L334-L347) | 可将动态壁纸加入轮播，选「仅壁纸」或「带时钟」。暂停后仍能翻回音乐页查看上次的曲目 |
+
+</details>
+
+<details>
 <summary><strong>数据从哪来？</strong>　音频、额度、Token 与独立账本</summary>
 
 - 默认的无词律动只作示意。在「音乐播放 → 右侧区域」选「真实频谱」后，Windows 分析默认输出设备的混音，可能包含其他应用声音。不使用麦克风，不把音频写入文件。播放器支持的媒体控制和曲目信息各有差异。
@@ -88,7 +104,7 @@
 
 以 [macOS v0.2.0](https://github.com/Rurutia-Artemis/Reverie/tree/v0.2.0) 为基准。Windows 复用原作图标和部分字体，从 9 份 Swift 源文件同步主题、网格、氛围光和圆环等参数。C# 与 WPF 负责 Windows 端绘制和交互。字形、发光、部分动效和音频采集范围会有差异。Orca 账号归属管理还未完整移植，Android 遥控仍待跨设备验证。
 
-下载完整的 `windows-preview` 分支后，打开 `windows/showcase/guide.html` 可以放大查看每张原图，打开 `windows/showcase/index.html` 可以拖动分界线对照两端画面。编译需要 .NET 9 SDK 和仓库内的原作资源。
+下载完整的 `windows-preview` 分支后，打开 `windows/showcase/guide.html` 可以放大查看图解中的原图，打开 `windows/showcase/index.html` 可以拖动分界线对照两端画面。编译需要 .NET 9 SDK 和仓库内的原作资源。
 
 保留安装器可用于更新、回退或卸载。应用内更新提醒只提示正式版，预览版请在[发行页](https://github.com/DUOROUNAI/Reverie/releases)手动查看。
 
