@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reverie for Windows · Windows 版图解</title>
+  <style>
+*{box-sizing:border-box}
+:root{--ink:#172f37;--deep:#12575f;--sea:#12646b;--mut:#4a626a;--hair:#d3e0df;--paper:#fffefa}
+body{margin:0;background:#e9eeed;color:var(--ink);font-family:"Microsoft YaHei","Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{container-type:inline-size;width:min(960px,100%);margin:0 auto;padding:0}
+section{margin:22px 0;background:var(--paper);border-top:6px solid #113940;padding:24px 34px 19px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:14px;color:var(--sea)}
+header{border-bottom:1px solid var(--hair);padding-bottom:13px;letter-spacing:.7px}
+header b{display:flex;align-items:center;letter-spacing:2px;line-height:24px}
+header b span{font-weight:400;letter-spacing:.5px;color:var(--mut);margin-left:14px}
+header i{display:inline-block;flex:none;width:24px;height:24px;margin-right:10px;border-radius:7px;background:radial-gradient(circle at 50% 52%,#ffebc1 0 25%,transparent 27%),linear-gradient(#22545e,#ff9a61 56%,#123943 57%)}
+header em{font:600 14px "Segoe UI",sans-serif;letter-spacing:1.8px;font-variant-numeric:tabular-nums}
+h1,h2{font-size:34px;line-height:1.32;letter-spacing:-.7px;margin:17px 0 5px}
+h1{font:bold 50px/1.19 "Segoe UI",sans-serif;letter-spacing:-1.9px}
+h1 span{font-weight:500;color:var(--deep)}
+p{font-size:16.5px;line-height:1.65;color:var(--mut);margin:0 0 19px;text-wrap:pretty}
+.gallery{display:grid;gap:16px}
+figure{min-width:0;display:grid;grid-template-columns:65% minmax(0,1fr);align-items:center;gap:22px;margin:0}
+a{display:block;min-width:0;text-decoration:none;color:inherit}
+a:focus-visible{outline:3px solid var(--sea);outline-offset:4px}
+figure img{display:block;object-fit:contain;width:100%;height:auto;border-radius:6px}
+figcaption{line-height:1.6;color:var(--mut);font-size:16.5px;text-wrap:pretty}
+figcaption b{font-size:19px;color:var(--deep);line-height:1.48;display:block;margin-bottom:6px}
+figcaption span{display:block}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-bottom:22px}
+.duo figure{display:block}
+.duo figcaption{margin:13px 1px 0}
+.duo figcaption b{margin-bottom:4px}
+#studio .gallery figure{grid-template-columns:49% 1fr;gap:24px}
+#studio .gallery{padding-top:20px;border-top:1px solid var(--hair)}
+#studio .gallery img{border-radius:0}
+footer{margin-top:18px;padding-top:12px;border-top:1px solid var(--hair);color:var(--mut);font-size:13.5px;line-height:1.55}
+footer strong{font-size:13px;font-weight:600;letter-spacing:1px;color:var(--sea)}
+@container(max-width:890px){
+ section{padding:22px 28px 18px}h1{font-size:45px}h2{font-size:30px}figcaption{font-size:15px}figcaption b{font-size:18px}figure{grid-template-columns:62% 1fr;gap:19px}
+}
+@container(max-width:750px){
+ section{margin:14px 0;border-top-width:4px;padding:19px 20px 16px}header{font-size:13px;padding-bottom:10px}header i{width:21px;height:21px}header em{font-size:12px;letter-spacing:1px}
+ h1{font-size:clamp(29px,8.65cqw,40px);letter-spacing:-1.3px;line-height:1.23}h2{font-size:clamp(23px,5.4cqw,28px);letter-spacing:-.45px;text-wrap:balance}h1,h2{margin:14px 0 7px}
+ p,figcaption{font-size:16px;line-height:1.58}p{margin-bottom:17px}
+ figure,#studio .gallery figure,.duo{grid-template-columns:100%;gap:10px}
+ .gallery,.duo{gap:21px}.duo{margin-bottom:21px}.duo figcaption{margin:10px 0 0}
+ figcaption b{font-size:18px;line-height:1.4;margin-bottom:4px}
+ footer{font-size:12px;margin-top:15px;padding-top:10px;line-height:1.65}footer strong{display:none}
+ #widgets h2 span{display:block} #listening footer span,#widgets footer span{font-size:0;white-space:pre-line}
+ #listening footer span::before{content:"macOS 原作　Rurutia-Artemis\A Windows 适配　DUOROUNAI";font-size:12px}
+ #widgets footer span::before{content:"18 种扩展　 /　 日常工具 6 · 动态壁纸 1 · 账本 6 · 桌宠 5";font-size:12px}
+ header b span{letter-spacing:0;margin-left:10px}header b{letter-spacing:1.6px} 
+}
+@media print{body{background:#fff}section{break-before:page;margin:0}section:first-child{break-before:auto}@page{size:A4 landscape;margin:8mm}}
+  </style>
+</head>
+<body>
+  <main>
+    <section id="listening">
+      <header><b><i></i>REVERIE<span>音响副屏 · 新增功能</span></b><em>WINDOWS　/　01</em></header>
+      <h1>Reverie <span>for Windows</span></h1>
+      <p>从 macOS 来到 Windows，我们为音响副屏加了后台拖进度、壁纸轮播和主屏模拟器。</p>
+      <div class="gallery">
+        <figure>
+          <a href="playing.png"><img alt="网易云后台定位与同步歌词的音乐页" src="playing.png"></a>
+          <figcaption><b>网易云在后台，也能拖进度</b><span>拖到想听的那一句，滑块会等播放器确认再走。播放器没开时，点播放键可尝试唤起。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="clock.png"><img alt="海上日落与副屏时钟" src="clock.png"></a>
+          <figcaption><b>停歌回到壁纸时钟</b><span>音乐响起，自动切到歌词。暂停后，壁纸重新铺满屏幕。再翻回音乐页，歌和进度都还在。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="guide/follow.png"><img alt="主屏模拟器的跟随本机窗口" src="guide/follow.png"></a>
+          <figcaption><b>没接音响，也能在主屏试</b><span>切到「跟随本机」，沿用已存版式和真实数据，直接控制播放器。试排满意后再送到副屏。</span></figcaption>
+        </figure>
+      </div>
+      <footer><span>macOS 原作　Rurutia-Artemis　　 Windows 适配　DUOROUNAI</span><strong>x64  /  0.2.0-preview.2</strong></footer>
+    </section>
+    <section id="wallpaper">
+      <header><b><i></i>REVERIE<span>新增 · 智能场景</span></b><em>WINDOWS　/　02</em></header>
+      <h2>让动态壁纸也能参与轮播</h2>
+      <p>从内置的海上日落开始，换成本地图片或视频。日常听歌、看时间、换壁纸都无需 AI 账号。</p>
+      <div class="duo">
+        <figure>
+          <a href="rotation.png"><img alt="壁纸与轮播，选择来源并在预览中拖动时钟" src="rotation.png"></a>
+          <figcaption><b>从 Wallpaper Engine 选壁纸</b><span>翻看已安装项目和本机收藏，读取 Steam 公开收藏，也能搜索创意工坊。选好后拖动时钟，试放 30 秒再决定。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="guide/scenes.png"><img alt="日常与场景中的夜间调暗和前台应用规则" src="guide/scenes.png"></a>
+          <figcaption><b>打开电影，副屏静下来</b><span>指定的观影应用来到前台时，副屏会停在当前页并调暗。也能为常用应用指定页面，或让电脑空闲后切回壁纸。</span></figcaption>
+        </figure>
+      </div>
+      <div class="gallery">
+        <figure>
+          <a href="guide/tile.png"><img alt="湖上月色作为一块积木排在时钟右边" src="guide/tile.png"></a>
+          <figcaption><b>整页铺开，或只占一格</b><span>让壁纸铺在音乐页背后，或缩进时钟旁的积木。可单独关闭壁纸声音，听歌不受影响。</span></figcaption>
+        </figure>
+      </div>
+      <footer><span>工坊项目在 Steam 下载。场景预览可能只显示封面，取景和静音支持视项目而定。</span><strong>壁纸与轮播</strong></footer>
+    </section>
+    <section id="companions">
+      <header><b><i></i>REVERIE<span>新增 · 桌宠联动</span></b><em>WINDOWS　/　03</em></header>
+      <h2>桌宠的开销和自己的用量，分开看</h2>
+      <p>桌宠可以走上音响屏。开启「时钟避让桌宠」后，时钟会临时挪开，等它走过再回到原位。</p>
+      <div class="gallery">
+        <figure>
+          <a href="pets.png"><img alt="三只桌宠的模型与每日开销" src="pets.png"></a>
+          <figcaption><b>每只桌宠用的模型都在卡上</b><span>按本机记录显示 Coopanion 桌宠、模型与每日开销。只接入一只就显示一张卡，不留空位。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="ledger.png"><img alt="DeepSeek 余额、预算环与账户扣减" src="ledger.png"></a>
+          <figcaption><b>DeepSeek 独立账本</b><span>余额、预算和扣减趋势并排放。只想看自己的账户，也可以单独接入，不需要安装桌宠。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="tokens.png"><img alt="按模型汇总的七日 Token 数" src="tokens.png"></a>
+          <figcaption><b>Spend · 用 Token 替代估价</b><span>沿用原作总环和三栏。近 7 天或本月用了多少，按本机记录统计，不再按 API 单价估算金额。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="usage.png"><img alt="三个模型家族的额度和周期环" src="usage.png"></a>
+          <figcaption><b>Usage · 按模型看额度</b><span>按 Claude、GPT、Gemini 查看额度和重置时间。共享额度按组计算，不会拆成多份。</span></figcaption>
+        </figure>
+      </div>
+      <footer><span>图中为演示数据。账本沿用各自的金额单位，订阅用量单独统计。</span><strong>COO  /  USAGE</strong></footer>
+    </section>
+    <section id="widgets">
+      <header><b><i></i>REVERIE<span>原作与移植</span></b><em>WINDOWS　/　04</em></header>
+      <h2>原作 13 种积木，<span>Windows 另加 18 种</span></h2>
+      <p>从 v0.1.0 的 8 种，到 v0.2.0 的 13 种，Windows 都有对应。连同扩展，工作台共有 31 种。</p>
+      <div class="gallery">
+        <figure>
+          <a href="../../docs/screenshots/widgets.zh.png"><img alt="macOS v0.2.0 原作五种日常积木" src="../../docs/screenshots/widgets.zh.png"></a>
+          <figcaption><b>macOS 原作 · 2304 × 528</b><span>电脑状态、天气、额度重置倒计时、专注计时和月历。这五种都来自原作 v0.2.0。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="desk-night.png"><img alt="Windows 同尺寸同主题五卡布局" src="desk-night.png"></a>
+          <figcaption><b>Windows · 2304 × 528</b><span>沿用原作的网格、圆环和配色。处理器、内存、网速和磁盘容量改读这台电脑的实际数据。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="guide/narrow.png"><img alt="音响屏夜间五卡布局" src="guide/narrow.png"></a>
+          <figcaption><b>Windows · 1920 × 462</b><span>换到音响屏，保留相同的五卡布局。上下行网速、体感温度、湿度和降水概率都能看见。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="guide/today.png"><img alt="把待办与硬件状态混入天气和专注计时" src="guide/today.png"></a>
+          <figcaption><b>Windows 扩展 · 自由混搭</b><span>把待办和硬件状态放在天气旁边。另有日期卡、纪念日倒计时、网络与电量和本地相册。</span></figcaption>
+        </figure>
+      </div>
+      <footer><span>18 种扩展　 /　 日常工具 6　 ·　 动态壁纸 1　 ·　 独立账本 6　 ·　 桌宠 5</span><strong>31  /  积木</strong></footer>
+    </section>
+    <section id="studio">
+      <header><b><i></i>REVERIE<span>版式与外观</span></b><em>WINDOWS　/　05</em></header>
+      <h2>在主屏排版，给副屏单独校色</h2>
+      <p>沿用原作的磁吸网格。选好布局后，可以给窗口和副屏换上同样的材质，再对照主屏调整颜色。</p>
+      <div class="duo">
+        <figure>
+          <a href="studio.png"><img alt="浅色工作台与日常积木盒" src="studio.png"></a>
+          <figcaption><b>把常看的积木摆在一起</b><span>把积木拖进画布，拉边调整大小。可以分页或混搭，还能在模拟器保存工作、听歌、睡眠和游戏四套排布。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="aurora.png"><img alt="淡粉主题和极光材质的设置窗口" src="aurora.png"></a>
+          <figcaption><b>设置窗口和副屏用同一种质感</b><span>四套基础主题都可以搭配磨砂、丝绒或极光。积木和积木盒的透明度可以分别调整，还可以把主题分享给朋友。</span></figcaption>
+        </figure>
+      </div>
+      <div class="gallery">
+        <figure>
+          <a href="guide/calibrate.png"><img alt="冷暖、色调与主屏参考色卡" src="guide/calibrate.png"></a>
+          <figcaption><b>用主屏做参照</b><span>两块屏同时显示色卡。对照白色和灰阶调整冷暖与色调，点「看原色 3 秒」前后比较。设置跟着目标副屏保存。</span></figcaption>
+        </figure>
+      </div>
+      <footer><span>软件校色只影响 Reverie 支持的画面，不改变显示器硬件设置。</span><strong>屏幕与通用</strong></footer>
+    </section>
+  </main>
+</body>
+</html>
