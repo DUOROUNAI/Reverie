@@ -21,7 +21,7 @@
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/studio-mobile.png">
-    <img src="windows/showcase/pages/studio.png" width="100%" alt="Windows 新增副屏校色、磨砂、丝绒和极光材质。在原作工作台中也能选用 Windows 扩展积木。">
+    <img src="windows/showcase/pages/studio.png" width="100%" alt="在外观与字体中选择淡粉、磨砂和 50% 氛围光，工作台和副屏同步。Windows 版另有副屏校色。">
   </picture>
 </p>
 
@@ -35,11 +35,11 @@
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/widgets-mobile.png">
-    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作和适配画面对照。原作 13 种积木，Windows 另加日常工具 6 种、动态壁纸 1 种、独立账本 6 种、桌宠 5 种。">
+    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作和适配画面对照。原作 13 种积木，Windows 另加日常工具 6 种、动态壁纸 1 种、独立账本 6 种、桌宠 5 种。图中硬件状态双环为开发预览，Preview 2 安装包仍显示文字。">
   </picture>
 </p>
 
-<p align="center"><sub>以上均为示例画面。原作截图来自 Rurutia-Artemis，Windows 画面使用离线样例。<a href="windows/showcase/">查看界面原图</a></sub></p>
+<p align="center"><sub>以上均为示例画面。原作截图来自 Rurutia-Artemis，Windows 画面使用离线样例，硬件双环为开发预览。<a href="windows/showcase/">查看界面原图</a></sub></p>
 
 ## 第一次使用
 
@@ -80,7 +80,7 @@
 <details>
 <summary><strong>音乐页沿用了哪些原作功能？</strong>　播放控制、进度条和待机画面</summary>
 
-![Windows 音乐页示例，沿用原作的封面、播放区和歌词布局](windows/showcase/playing.png)
+![Windows 音乐页示例，沿用原作的封面、播放区和歌词布局](windows/showcase/music.png)
 
 | 功能 | macOS 原作 v0.2.0 | Windows 版的变化 |
 | --- | --- | --- |
