@@ -5,7 +5,7 @@
 
 ![湖上月色和左侧时钟，1920 × 462 副屏示例](showcase/guide/moon-clock.png)
 
-Windows 预览版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Rurutia-Artemis/Reverie/tree/v0.2.0) 适配，由 [@DUOROUNAI](https://github.com/DUOROUNAI) 维护。[下载 Windows x64 预览版](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0-preview.2)或查看[首次使用说明](../README.md#第一次使用)。下载完整仓库后双击 [showcase/index.html](showcase/index.html) 即可离线切换主题、查看原版对照。
+Windows 版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Rurutia-Artemis/Reverie/tree/v0.2.0) 适配，由 [@DUOROUNAI](https://github.com/DUOROUNAI) 维护。[下载 Windows x64 正式版 0.2.0](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0)或查看[首次使用说明](https://github.com/DUOROUNAI/Reverie/blob/windows-v0.2.0/README.md#第一次使用)。下载完整仓库后双击 [showcase/index.html](showcase/index.html) 即可离线切换主题、查看原版对照。
 
 ## Windows 版新增了什么
 

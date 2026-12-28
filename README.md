@@ -1,5 +1,5 @@
 <p align="center">
-  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0-preview.2">下载 Windows x64 预览版</a></strong>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
+  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0">下载 Windows x64 正式版 0.2.0</a></strong>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
 </p>
 
 <p align="center"><strong>Windows 版新增</strong>　Wallpaper Engine 轮播 · Coopanion 桌宠联动 · 副屏校色 · 主屏模拟器</p>
@@ -35,15 +35,15 @@
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/widgets-mobile.png">
-    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作和适配画面对照。原作 13 种积木，Windows 另加日常工具 6 种、动态壁纸 1 种、独立账本 6 种、桌宠 5 种。图中硬件状态双环为开发预览，Preview 2 安装包仍显示文字。">
+    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作和适配画面对照。原作 13 种积木，Windows 另加日常工具 6 种、动态壁纸 1 种、独立账本 6 种、桌宠 5 种。硬件状态双环分别显示 CPU 和 GPU 占用率。">
   </picture>
 </p>
 
-<p align="center"><sub>以上均为示例画面。原作截图来自 Rurutia-Artemis，Windows 画面使用离线样例，硬件双环为开发预览。<a href="windows/showcase/">查看界面原图</a></sub></p>
+<p align="center"><sub>以上均为示例画面。原作截图来自 Rurutia-Artemis，Windows 画面使用离线样例。<a href="windows/showcase/">查看界面原图</a></sub></p>
 
 ## 第一次使用
 
-从[发行页](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0-preview.2)下载 **Reverie-0.2.0-preview.2-win-x64.exe**。适用于 Windows 10 版本 2004 及以上的 x64 设备（含 Windows 11），需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。安装器尚未签名，同页提供 SHA-256 校验文件。
+从[发行页](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0)下载 **Reverie-0.2.0-win-x64.exe**。适用于 Windows 10 版本 2004 及以上的 x64 设备（含 Windows 11），需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。安装器尚未签名，同页提供 SHA-256 校验文件。
 
 **选一种方式开始测试**
 
