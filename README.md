@@ -1,5 +1,5 @@
 <p align="center">
-  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0">下载 Windows x64 正式版 0.2.0</a></strong>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
+  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1">下载 Windows x64 正式版 0.2.1</a></strong>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="windows/docs/validation.md">实机验证</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
 </p>
 
 <p align="center"><strong>Windows 版新增</strong>　Wallpaper Engine 轮播 · Coopanion 桌宠联动 · 副屏校色 · 主屏模拟器</p>
@@ -43,7 +43,7 @@
 
 ## 第一次使用
 
-从[发行页](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.0)下载 **Reverie-0.2.0-win-x64.exe**。适用于 Windows 10 版本 2004 及以上的 x64 设备（含 Windows 11），需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。安装器尚未签名，同页提供 SHA-256 校验文件。
+从[发行页](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1)下载 **Reverie-0.2.1-win-x64.exe**。适用于 Windows 10 版本 2004 及以上的 x64 设备（含 Windows 11），需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。安装器尚未签名，同页提供 SHA-256 校验文件。
 
 **选一种方式开始测试**
 
@@ -53,9 +53,9 @@
 <details>
 <summary><strong>在哪里打开 Windows 版的特色功能？</strong>　壁纸、桌宠、场景和校色</summary>
 
-- **壁纸与轮播**　开启「播放时优先显示音乐」。壁纸可以独立成页、铺在音乐页下面，或放进一块积木。支持内置、本地图片与视频、Wallpaper Engine 已安装项目、本机收藏、Steam 公开收藏和创意工坊搜索。订阅与下载在 Steam 完成。不同项目支持的背景方式、取景和静音范围有差异。
+- **壁纸与轮播**　在「轮播」里开启「播放时优先显示音乐」和「停播后停留在纯壁纸」。暂停约 5 秒后，壁纸会一直留在屏幕上。想继续自动翻页，关闭停留选项即可。壁纸可以独立成页、铺在音乐页下面，或放进一块积木。支持内置、本地图片与视频、Wallpaper Engine 已安装项目、本机收藏、Steam 公开收藏和创意工坊搜索。订阅与下载在 Steam 完成。不同项目支持的背景方式、取景和静音范围有差异。
 - **日常与场景**　可设空闲 5、15 或 30 分钟后回到壁纸，夜里自动调暗，或按前台程序名切换到指定页面。观影时可保持当前页并调暗。按 `Ctrl + Alt + PgUp / PgDn` 手动翻页。
-- **Coopanion 桌宠联动**　在「日常与场景」启用「时钟避让桌宠」。桌宠经过时，时钟会暂时挪开，随后回到原位。收到[桌宠状态信号](windows/docs/presence.md)后，还能随睡眠调暗、在思考时显示模型色光点。状态信号需要桌宠端另行提供。
+- **Coopanion 桌宠联动**　在「日常与场景」启用「时钟避让桌宠」。如果桌宠在整屏透明舞台上活动，还需打开「识别整屏桌宠」。保存后点「试看 2 分钟」，让桌宠经过大时钟。识别到遮挡且旁边有空位时，时钟会暂时让开。整屏识别默认关闭，只在本机内存中处理桌宠层。收到[桌宠状态信号](windows/docs/presence.md)后，还能随睡眠调暗、在思考时显示模型色光点。状态信号需要桌宠端另行提供。
 - **屏幕与通用**　普通窗口避让和光标锁可以分开设置，桌宠仍能走上副屏。校色按目标屏保存，仅影响应用支持的画面。
 - **外观与字体**　窗口和副屏可以共用材质，积木和积木盒的透明度可分开调。分享主题时可以选择附带已保存的版式。
 
