@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Reverie for Windows · Windows 版图解</title>
+  <title>Reverie for Windows · 不止是额度监控</title>
   <style>
 *{box-sizing:border-box}
 :root{--ink:#331f32;--deep:#713258;--sea:#804567;--mut:#5c4759;--hair:#e7d8e2;--paper:#fffafb}
@@ -56,54 +56,111 @@ footer strong{font-size:13px;font-weight:600;letter-spacing:1px;color:var(--sea)
 @container(max-width:425px){header b span{font-size:12px;margin-left:7px}header em{font-size:11px;letter-spacing:0}header{gap:4px}header b{letter-spacing:.8px}header i{margin-right:6px}}
 @container(max-width:359px){header em{display:none}}
 @media print{body{background:#fff}section{break-before:page;margin:0}section:first-child{break-before:auto}@page{size:A4 landscape;margin:8mm}}
+.premiere{isolation:isolate;position:relative;display:grid;place-items:center;margin:22px 0 0;color:#fffbff;text-align:center;background:#201938;overflow:hidden}
+.premiere>img{width:100%;display:block;grid-area:1/1}
+.bill,.tagline{position:absolute;inset-inline:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.bill{top:5.8%}
+.bill strong{font:600 2.18cqw/1.25 "Segoe UI",sans-serif;letter-spacing:.025em;display:flex;align-items:center;gap:.55em;color:#ffdfeb}
+.bill img{width:1.12em;height:1.12em}
+.bill h1{margin:1.05cqw 0 0;letter-spacing:.045em;font:700 5.38cqw/1.21 "Microsoft YaHei",sans-serif;text-shadow:0 4px 20px #31104255}
+.bill h1 span{font-weight:inherit;color:#ffd7de}
+.tagline{bottom:7.4%;gap:1.65cqw;font-size:2.14cqw;line-height:1.4;letter-spacing:.05em;font-weight:bold}
+.tagline small{color:#ead8f6;font:600 1.25cqw/1.5 "Segoe UI",sans-serif;letter-spacing:.19em;display:flex;align-items:center;gap:1em}
+.tagline small:before,.tagline small:after{content:"";width:4.5em;height:1px;background:#f7dcec85}
+.filmnote{padding:1em 1.45em;font-size:14px;line-height:1.65;color:var(--mut);background:var(--paper)}
+.filmnote b{color:var(--deep)}
+.palette{margin:11px 0 0;width:min(100%,310px);height:auto;display:block}
+@container(max-width:750px){
+ .premiere{margin-top:0;padding:9cqw 0 11cqw;background:linear-gradient(115deg,#2d1933,#281935 30%,#28213e 67%,#17173a)}
+ .premiere>img{mask-image:linear-gradient(transparent,#000 19%,#000 82%,transparent)}
+ .bill{top:5.6%}.bill strong{font-size:3.55cqw}.bill h1{font-size:7.4cqw;margin-top:1.7cqw}
+ .tagline{bottom:6.8%;font-size:3.53cqw;letter-spacing:0;gap:2.15cqw}.tagline small{font-size:2.46cqw}
+ .filmnote{font-size:13px;padding:12px 18px}
+}
   </style>
 </head>
 <body>
   <main>
-    <section id="listening">
-      <header><b><i></i>REVERIE<span>Windows 版新增</span></b><em>WINDOWS　/　01</em></header>
-      <h1>Reverie <span>for Windows</span></h1>
-      <p>给普通扩展屏加上壁纸轮播、桌宠联动和主屏模拟器。你可以先在主屏排好版，再送到副屏。</p>
+    <div class="premiere" id="film">
+      <img src="guide/moon-duet.jpg" alt="宣传片画面，哈基米和大肥鱼站在湖上月色的两侧，时钟在中央，屏边亮起四色光带">
+      <div class="bill"><strong><img src="../ReverieWin/Resources/icon.png" alt="">Reverie for Windows</strong>
+        <h1>不止是<span>额度监控</span></h1>
+      </div>
+      <div class="tagline">切换 AI，是为了答案。看额度，一眼就好。<small>COOPANION　×　REVERIE</small></div>
+    </div>
+    <div class="filmnote"><b>封面客串</b>　哈基米和大肥鱼（鲸鲸）。双宠站位和多色光带为宣传画面，实际联动时跟随当前模型或固定一种颜色。<br>Coopanion · 凡特 / Pal-AI-Lab　｜　大肥鱼原设 · 溟月（上善无形）　｜　哈基米原设、DeepSeek 女仆装二创 · ZipZipPipe（胖次狐）</div>
+    <section id="companions">
+      <header><b><i></i>REVERIE<span>订阅额度与按量账本</span></b><em>WINDOWS　/　01</em></header>
+      <h2>AI 额度还剩多少？DeepSeek 今天花了多少？</h2>
+      <p>三款 AI 的剩余额度放在同一页。打开 DeepSeek 账本，还能查余额、预算和近 7 天扣减。</p>
       <div class="gallery">
         <figure>
-          <a href="guide/tile.png"><img alt="内置湖上月色作为动态壁纸积木，与时钟并排显示" src="guide/tile.png"></a>
-          <figcaption><b>让动态壁纸加入轮播</b><span>让 Wallpaper Engine 的动态壁纸独占一页。也可以把内置的「湖上月色」或本地视频放进积木，和时钟并排。</span></figcaption>
+          <a href="usage.png"><img alt="Windows 版 Usage 页的额度和重置周期" src="usage.png"></a>
+          <figcaption><b>订阅额度 · 什么时候重置</b><span>Claude、GPT 和 Gemini 并排显示。沿用原作的额度环，分开看 5 小时和每周额度，可切换剩余和已用。</span></figcaption>
         </figure>
         <figure>
-          <a href="pets.png"><img alt="Coopanion 桌宠页按桌宠显示模型和用量" src="pets.png"></a>
-          <figcaption><b>Coopanion 桌宠联动</b><span>在「日常与场景」开启「时钟避让桌宠」。整屏舞台还需开启「识别整屏桌宠」，保存后点「试看 2 分钟」。翻到桌宠页，就能看到每只桌宠用的模型和开销。</span></figcaption>
+          <a href="ledger.png"><img alt="DeepSeek 余额、预算和账户扣减" src="ledger.png"></a>
+          <figcaption><b>Windows 新增 · 按量账本</b><span>今天花了多少，这个月还能花多少？左边看余额和模型明细，中间看预算，右边对照每天的扣减。</span></figcaption>
         </figure>
         <figure>
-          <a href="guide/follow.png"><img alt="两种测试方式，直接在副屏测试或在主屏用模拟器预览。图中为跟随本机。" src="guide/follow.png"></a>
-          <figcaption><b>副屏实测，主屏模拟</b><span>直接在副屏测试，壁纸可试放 30 秒。也可以在主屏用模拟器看离线示例，或选「跟随本机」用真实数据试排。</span></figcaption>
+          <a href="pets.png"><img alt="Coopanion 桌宠一、桌宠二和桌宠三的模型、今日开销与每日趋势示例" src="pets.png"></a>
+          <figcaption><b>Windows 新增 · 桌宠开销</b><span>哪只桌宠今天花得多？每只桌宠用的模型和开销并排显示，右侧按天汇总。数据来自本机记录。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="tokens.png"><img alt="Windows 版 Spend 页显示本机记录的 Token 用量" src="tokens.png"></a>
+          <figcaption><b>Spend · 本机 Token</b><span>保留原作的总环和分栏，Windows 用本机记录的 Token 取代费用估算。切换近 7 天和本月，看各模型的用量。</span></figcaption>
         </figure>
       </div>
-      <footer><span>macOS 原作　Rurutia-Artemis　　 Windows 适配　DUOROUNAI</span><strong>13 种原作积木  +  18 种 Windows 扩展</strong></footer>
+      <footer><span>图中为示例数据。DeepSeek 接口可查余额，扣减来自本机账本。Token 用量单独统计。</span><strong>账本与用量</strong></footer>
     </section>
     <section id="wallpaper">
-      <header><b><i></i>REVERIE<span>Windows 新增 · 动态壁纸</span></b><em>WINDOWS　/　02</em></header>
-      <h2>从创意工坊到副屏，自己安排轮播</h2>
-      <p>在「壁纸与轮播」里选好画面，再决定何时显示。只用内置壁纸、本地图片或视频也能开始。</p>
-      <div class="duo">
+      <header><b><i></i>REVERIE<span>音乐与动态壁纸</span></b><em>WINDOWS　/　02</em></header>
+      <h2>听歌看双语歌词，暂停看月色</h2>
+      <p>双语歌词来自 macOS 原作。Windows 增加了壁纸轮播，音乐暂停后，副屏可以停在你选的画面。</p>
+      <div class="gallery">
+        <figure>
+          <a href="guide/dual-lyrics.png"><img alt="《月光入屏》双语歌词演示。日文「月の光が部屋を泳ぐ」下方同步显示中文「月光游进了房间」" src="guide/dual-lyrics.png"></a>
+          <figcaption><b>原作功能 · 双语歌词</b><span>歌曲有中文译文时，点左下角的翻译键，译文就会跟在原文下方。拖到喜欢的那一句，两行一起更新。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="guide/moon-clock.png"><img alt="湖上月色全屏壁纸，时间与日期靠左显示" src="guide/moon-clock.png"></a>
+          <figcaption><b>Windows 新增 · 壁纸待机</b><span>在「轮播」开启「停播后停留在纯壁纸」，暂停约 5 秒就能看到整张壁纸。也可以选「带时钟」，把时间拖到留白处。</span></figcaption>
+        </figure>
+      </div>
+      <div class="duo" style="margin:22px 0 0">
         <figure>
           <a href="rotation.png"><img alt="壁纸与轮播，选择来源并在预览中拖动时钟" src="rotation.png"></a>
-          <figcaption><b>从 Wallpaper Engine 选壁纸</b><span>查看已安装的项目、本机收藏和 Steam 公开收藏，也能搜索创意工坊。选好后在副屏试放 30 秒，还能单独关闭壁纸声音。</span></figcaption>
+          <figcaption><b>从 Wallpaper Engine 选壁纸</b><span>浏览已安装的项目、收藏和创意工坊。先在副屏试放 30 秒，支持静音的项目还能单独关闭壁纸声音。</span></figcaption>
         </figure>
         <figure>
           <a href="guide/scenes.png"><img alt="日常与场景中的夜间调暗和前台应用规则" src="guide/scenes.png"></a>
           <figcaption><b>根据前台应用切页或调暗</b><span>给常用应用指定页面。比如打开电影播放器时，副屏停在当前页并调暗。还可以设置夜间调暗和空闲后回到壁纸。</span></figcaption>
         </figure>
       </div>
-      <div class="gallery">
-        <figure>
-          <a href="guide/moon-clock.png"><img alt="湖上月色全屏壁纸，时间与日期靠左显示" src="guide/moon-clock.png"></a>
-          <figcaption><b>把时钟拖到月亮旁边</b><span>选「带时钟」，在预览里拖动时间和日期。这里把时钟放在左侧，湖面和月亮就留在画面中央。</span></figcaption>
-        </figure>
-      </div>
       <footer><span>工坊项目在 Steam 下载。场景预览可能只显示封面，取景和静音支持视项目而定。</span><strong>壁纸与轮播</strong></footer>
     </section>
+    <section id="listening">
+      <header><b><i></i>REVERIE<span>Windows 版新增</span></b><em>WINDOWS　/　03</em></header>
+      <h2>桌宠一思考，月色就亮起来</h2>
+      <p>在「日常与场景 → 桌宠与光效」点「小窗试看」。自动联动需要桌宠端提供状态信号。</p>
+      <div class="gallery">
+        <figure>
+          <a href="guide/thinking.png"><img alt="模拟 Gemini 调用，湖上月色的四边亮起紫光，星点向内飘散" src="guide/thinking.png"></a>
+          <figcaption><b>一圈光，跟着 AI 换色</b><span>收到思考信号，星点向内飘。回到空闲，四周的光就熄灭。默认跟随模型，也可以固定一种颜色。</span><img class="palette" src="guide/picker-auto.png" alt="印象色选项，跟随 AI、DeepSeek、GPT、Gemini、Claude"></figcaption>
+        </figure>
+        <figure>
+          <a href="guide/tile.png"><img alt="内置湖上月色作为动态壁纸积木，与时钟并排显示" src="guide/tile.png"></a>
+          <figcaption><b>时钟给桌宠让路</b><span>把「湖上月色」和时钟并排放。换成整页壁纸时，开启「时钟避让桌宠」，时钟会在受挡时寻找空位。</span></figcaption>
+        </figure>
+        <figure>
+          <a href="guide/follow.png"><img alt="两种测试方式，直接在副屏测试或在主屏用模拟器预览。图中为跟随本机。" src="guide/follow.png"></a>
+          <figcaption><b>副屏试放，主屏试排</b><span>直接在副屏上试放壁纸 30 秒。也可以在主屏打开模拟器，选「跟随本机」，用已保存的版式和本机数据试排。</span></figcaption>
+        </figure>
+      </div>
+      <footer><span>macOS 原作　Rurutia-Artemis　　 Windows 适配　DUOROUNAI</span><strong>13 种原作积木  +  18 种 Windows 扩展</strong></footer>
+    </section>
     <section id="studio">
-      <header><b><i></i>REVERIE<span>Windows 新增 · 外观</span></b><em>WINDOWS　/　03</em></header>
+      <header><b><i></i>REVERIE<span>Windows 新增 · 外观</span></b><em>WINDOWS　/　04</em></header>
       <h2>让工作台和副屏用同一套配色</h2>
       <p>在「外观与字体」里选好主题、背景质感和氛围光强度。设置窗口、版式工作台和副屏会一起变化。</p>
       <div class="gallery">
@@ -121,26 +178,6 @@ footer strong{font-size:13px;font-weight:600;letter-spacing:1px;color:var(--sea)
         </figure>
       </div>
       <footer><span>校色按目标屏保存，仅影响 Reverie 支持的画面。</span><strong>外观与字体  /  屏幕与通用</strong></footer>
-    </section>
-    <section id="companions">
-      <header><b><i></i>REVERIE<span>Windows 扩展 · 独立账本</span></b><em>WINDOWS　/　04</em></header>
-      <h2>实际扣减、Token 用量和剩余额度</h2>
-      <p>独立账本看实际扣减，Spend 看本机记录的 Token，Usage 看订阅额度和重置时间。</p>
-      <div class="gallery">
-        <figure>
-          <a href="ledger.png"><img alt="DeepSeek 余额、预算和账户扣减" src="ledger.png"></a>
-          <figcaption><b>Windows 新增 · 独立账本</b><span>在 DeepSeek 总账里看余额、预算和扣减趋势。桌宠的开销有单独的 Coopanion 页面，两个账本可以分别使用。</span></figcaption>
-        </figure>
-        <figure>
-          <a href="tokens.png"><img alt="Windows 版 Spend 页显示本机记录的 Token 用量" src="tokens.png"></a>
-          <figcaption><b>原作 Spend · 改看 Token</b><span>沿用原作的总环和分栏，把 API 费用估算换成本机记录的 Token。可看近 7 天或本月的排行和趋势。</span></figcaption>
-        </figure>
-        <figure>
-          <a href="usage.png"><img alt="Windows 版 Usage 页的额度和重置周期" src="usage.png"></a>
-          <figcaption><b>原作 Usage · 按模型看额度</b><span>按 Claude、GPT 和 Gemini 查看可用额度和重置时间。共享额度仍按来源提供的分组显示。</span></figcaption>
-        </figure>
-      </div>
-      <footer><span>图中为演示数据。独立账本支持 DeepSeek 和 Coopanion，Token 统计只包含本机可读取的记录。</span><strong>账本与用量</strong></footer>
     </section>
     <section id="widgets">
       <header><b><i></i>REVERIE<span>对照 · 原作与 Windows</span></b><em>WINDOWS　/　05</em></header>

@@ -1,51 +1,67 @@
 <p align="center">
-  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1">下载 Windows x64 正式版 0.2.1</a></strong>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="windows/docs/validation.md">实机验证</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
+  <picture>
+    <source media="(max-width: 760px)" srcset="windows/showcase/pages/film-mobile.png">
+    <img src="windows/showcase/pages/film.png" width="100%" alt="Reverie for Windows · 不止是额度监控。哈基米与大肥鱼站在湖上月色的两侧，时钟在中央。">
+  </picture>
 </p>
 
-<p align="center"><strong>Windows 版新增</strong>　Wallpaper Engine 轮播 · Coopanion 桌宠联动 · 副屏校色 · 主屏模拟器</p>
+<p align="center">
+  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1">下载正式版 0.2.1</a></strong>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.6">预览版 0.2.2-preview.6</a>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/features-and-tests.md">25 项功能图解</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
+</p>
+
+**把普通扩展屏变成一眼看懂的 AI 用量看板。** Claude 还剩多少，GPT 什么时候重置，Gemini 够不够撑到下班？抬眼看一排圆环。用 DeepSeek 按量付费，还能单独看今天花了多少钱。
+
+沿用 macOS 原作的额度环、双语歌词和版式工作台，**Windows 版新增 18 种积木**，还有独立账本、Wallpaper Engine 轮播、桌宠联动和副屏校色。没有副屏也能用主屏模拟器试排。
+
+**想试桌宠光效？** 选 [0.2.2-preview.6](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.6)，在「日常与场景 → 桌宠与光效」点「小窗试看」。[自动联动](windows/docs/presence.md)需要桌宠端提供状态，预览包未附带桌宠端扩展。
 
 <p align="center">
   <picture>
-    <source media="(max-width: 760px)" srcset="windows/showcase/pages/listening-mobile.png">
-    <img src="windows/showcase/pages/listening.png" width="100%" alt="Reverie for Windows 新增 Wallpaper Engine 动态壁纸轮播、Coopanion 桌宠联动和主屏模拟器。可在副屏直接测试，也可在主屏预览。">
+    <source media="(max-width: 760px)" srcset="windows/showcase/pages/companions-mobile.png">
+    <img src="windows/showcase/pages/companions.png" width="100%" alt="AI 额度还剩多少？DeepSeek 今天花了多少？同屏查看 Claude、GPT、Gemini 的额度和重置时间。Windows 新增 DeepSeek 按量账本和 Coopanion 桌宠开销，Spend 显示本机 Token。">
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/wallpaper-mobile.png">
-    <img src="windows/showcase/pages/wallpaper.png" width="100%" alt="Windows 新增壁纸与场景。搜索创意工坊、单独关闭壁纸声音、拖动时钟位置，按前台应用切页或调暗。">
+    <img src="windows/showcase/pages/wallpaper.png" width="100%" alt="沿用 macOS 原作的双语歌词，歌曲有译文时原文与中文同步滚动。Windows 支持 Wallpaper Engine 动态壁纸、暂停后停留在壁纸页，以及按前台应用切页或调暗。">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 760px)" srcset="windows/showcase/pages/listening-mobile.png">
+    <img src="windows/showcase/pages/listening.png" width="100%" alt="桌宠思考时，四周亮起 AI 印象色，星点向内飘散。自动联动需桌宠提供状态。可直接在副屏试放壁纸，也可用主屏模拟器跟随本机。">
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/studio-mobile.png">
-    <img src="windows/showcase/pages/studio.png" width="100%" alt="在外观与字体中选择淡粉、磨砂和 50% 氛围光，工作台和副屏同步。Windows 版另有副屏校色。">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 760px)" srcset="windows/showcase/pages/companions-mobile.png">
-    <img src="windows/showcase/pages/companions.png" width="100%" alt="Windows 新增 DeepSeek 和 Coopanion 独立账本。原作 Spend 改用本机 Token，Usage 按模型查看额度。">
+    <img src="windows/showcase/pages/studio.png" width="100%" alt="Windows 工作台与副屏使用淡粉、磨砂和 50% 氛围光。支持副屏校色，积木和积木盒的透明度可分开调。">
   </picture>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 760px)" srcset="windows/showcase/pages/widgets-mobile.png">
-    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作和适配画面对照。原作 13 种积木，Windows 另加日常工具 6 种、动态壁纸 1 种、独立账本 6 种、桌宠 5 种。硬件状态双环分别显示 CPU 和 GPU 占用率。">
+    <img src="windows/showcase/pages/widgets.png" width="100%" alt="原作 13 种积木，Windows 新增 18 种。将天气和月历上下叠放，给壁纸空出一格，或用双环查看 CPU 和 GPU 占用率。">
   </picture>
 </p>
 
-<p align="center"><sub>以上均为示例画面。原作截图来自 Rurutia-Artemis，Windows 画面使用离线样例。<a href="windows/showcase/">查看界面原图</a></sub></p>
+<p align="center"><sub>图中为演示数据。封面双宠与多色光带为宣传画面，实际联动可跟随当前模型或固定一种颜色。<br><a href="windows/showcase/">查看界面原图</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="windows/docs/validation.md">实机验证记录</a></sub></p>
 
 ## 第一次使用
 
-从[发行页](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1)下载 **Reverie-0.2.1-win-x64.exe**。适用于 Windows 10 版本 2004 及以上的 x64 设备（含 Windows 11），需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。安装器尚未签名，同页提供 SHA-256 校验文件。
+适用于 **Windows 10 版本 2004 及以上和 Windows 11 的 x64 设备**。打开对应发行页，在 **Assets** 中下载 `.exe` 安装包。
 
-**[下载 Windows 预览版 0.2.2-preview.6](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.6)**　如果 0.2.1 提示缺少 .NET，可直接安装此预览版。主程序和模拟器自带桌面运行环境。安装后从开始菜单打开 **Reverie Lab**，离线浏览同一份[产品实验清单 · 25 项](windows/docs/features-and-tests.md)。
+| 版本 | 主要功能 | 安装环境 |
+| --- | --- | --- |
+| [正式版 0.2.1](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1) | 使用 AI 额度、按量账本、双语歌词、壁纸和时钟避让 | 需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0) |
+| [预览版 0.2.2-preview.6](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.6) | 体验桌宠思考光效，在 **Reverie Lab** 离线浏览 25 项功能 | 主程序和模拟器均自带运行环境 |
+
+两个版本的安装包均未签名，发行页提供 SHA-256 校验文件。升级前请保存试排并退出 Reverie 和模拟器。预览版需要手动下载。
 
 **选一种方式开始测试**
 
@@ -75,14 +91,14 @@
 | Windows 独立账本 | 6 | DeepSeek 今日、余额、预算、模型、趋势、账户扣减 |
 | Windows 桌宠 | 5 | Coopanion 当日汇总、三张桌宠开销卡、每日开销 |
 
-18 种扩展按原作 v0.2.0 对照计数。Windows 旧版已有它们，也有天气和专注计时。这次补入月历、电脑状态和额度重置倒计时，从 28 种增至 31 种。「日常」分类只包含其中 10 种。
+以 macOS v0.2.0 为对照，按积木类型计数。同一块积木的不同尺寸只计一次。「日常」分类里有 10 种，其余分布在通用、账本和桌宠等分类中。
 
 </details>
 
 <details>
 <summary><strong>音乐页沿用了哪些原作功能？</strong>　播放控制、进度条和待机画面</summary>
 
-![Windows 音乐页示例，沿用原作的封面、播放区和歌词布局](windows/showcase/music.png)
+![原作双语歌词在 Windows 上的显示效果，译文跟在原文下方](windows/showcase/guide/dual-lyrics.png)
 
 | 功能 | macOS 原作 v0.2.0 | Windows 版的变化 |
 | --- | --- | --- |
@@ -96,7 +112,7 @@
 <summary><strong>数据从哪来？</strong>　音频、额度、Token 与独立账本</summary>
 
 - 默认的无词律动只作示意。在「音乐播放 → 右侧区域」选「真实频谱」后，Windows 分析默认输出设备的混音，可能包含其他应用声音。不使用麦克风，不把音频写入文件。播放器支持的媒体控制和曲目信息各有差异。
-- **Usage** 读取可用来源的额度和重置周期。**Spend** 以本机日志中的输入、输出和缓存读写为准，可看近 7 天和本月的总环、排行、趋势。缺少日志的部分无法计入。DeepSeek 与 Coopanion 的独立账本按来源保留金额和单位。
+- **Usage** 读取可用来源的额度和重置周期。**Spend** 以本机日志中的输入、输出和缓存读写为准，可看近 7 天和本月的总环、排行、趋势。缺少日志的部分无法计入。DeepSeek 与 Coopanion 的独立账本按来源保留金额和单位。DeepSeek 接口只查余额，账户扣减来自本机账本，桌宠开销单列。
 - 只用音乐、时钟和壁纸无需配置 AI 服务。查询歌词、封面、天气、额度或创意工坊可能联网。桌宠卡只显示识别到的记录。
 
 </details>
@@ -115,6 +131,9 @@
 </details>
 
 ---
+
+**封面特别出演**　[Coopanion](https://github.com/Pal-AI-Lab/Coopanion)（凡特 · Pal-AI-Lab）
+大肥鱼（鲸鲸）原设 · 溟月（上善无形）　｜　哈基米原设、DeepSeek 女仆装二创 · ZipZipPipe（胖次狐）
 
 [macOS 原作 · Rurutia-Artemis](https://github.com/Rurutia-Artemis/Reverie)　/　[Windows 适配 · DUOROUNAI](https://github.com/DUOROUNAI)　/　[非商业许可 · PolyForm Noncommercial 1.0.0](LICENSE)
 
