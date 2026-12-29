@@ -3,9 +3,22 @@ using System.Text.Json;
 
 namespace ReverieWin.Services;
 
+// A visual preference only. The model identity and the heartbeat stay intact.
+internal static class PetGlowColors
+{
+    internal const string Auto = "auto";
+    internal static readonly (string Label, string Value)[] Models =
+        [("DeepSeek","deepseek"),("GPT","gpt"),("Gemini","gemini"),("Claude","claude")];
+
+    internal static bool Known(string? id) => Array.Exists(Models, m => m.Value == id);
+    internal static string Clean(string? id) => Known(id) ? id! : Auto;
+    internal static string? Resolve(string? preference, string? model) =>
+        Known(preference) ? preference : model;
+}
+
 /// <summary>An opt-in heartbeat from an external pet integration. Neither a paused ledger
 /// nor the absence of an active session is evidence that the pet is asleep.</summary>
-internal readonly record struct PetPresence(bool Thinking, bool Sleeping, string? Model)
+internal readonly record struct PetPresence(bool Thinking, bool Sleeping, string? Model, bool Idle=false)
 {
     private const int MaxBytes = 1024;
     private const string FileName = "pet-presence.json";
@@ -44,6 +57,11 @@ internal readonly record struct PetPresence(bool Thinking, bool Sleeping, string
             d.Exists && (d.Attributes & FileAttributes.ReparsePoint) == 0;
     }
 
+    // Preview uses the receiver's normal validation, without creating or
+    // overwriting the external integration's heartbeat on disk.
+    internal static PetPresence Sample(string state, string model, DateTimeOffset now) =>
+        Parse(JsonSerializer.SerializeToUtf8Bytes(new { v=1, updatedAt=now.UtcDateTime, state, model }),now);
+
     private static PetPresence Parse(ReadOnlyMemory<byte> data, DateTimeOffset now)
     {
         if (data.Length is < 1 or > MaxBytes) return default;
@@ -73,7 +91,7 @@ internal readonly record struct PetPresence(bool Thinking, bool Sleeping, string
                         break;
                     case "model" when model == null && value.ValueKind == JsonValueKind.String:
                         model = value.GetString()!.ToLowerInvariant();
-                        if (model is not ("deepseek" or "gpt" or "gemini" or "claude" or "unknown"))
+                        if (model!="unknown" && !PetGlowColors.Known(model))
                             return default;
                         break;
                     // Extra or repeated fields might contain arbitrary text or conflicting states.
@@ -86,6 +104,7 @@ internal readonly record struct PetPresence(bool Thinking, bool Sleeping, string
             {
                 "sleeping" => new(false, true, model),
                 "thinking" => new(true, false, model),
+                "idle" => new(false, false, model, true),
                 _ => default
             };
         }
@@ -111,7 +130,8 @@ internal readonly record struct PetPresence(bool Thinking, bool Sleeping, string
                new PetPresence(false, true, "deepseek"));
         foreach (string name in new[] { "claude", "gemini", "unknown" })
             Expect(Try(sample.Replace("GPT", name)).Model == name);
-        Expect(Try(sample.Replace("thinking", "idle")) == default);
+        Expect(Try(sample.Replace("thinking", "idle")).Idle);
+        Expect(Try(sample.Replace("thinking", "idle"),15)==default);
         Expect(Try(sample.Replace("GPT", "not-a-model")) == default);
         Expect(Try(sample.Replace("Z\"", "\"")) == default);
         Expect(Try(sample.Replace("\"v\":1", "\"v\":2")) == default);

@@ -27,13 +27,28 @@ public partial class App : Application
 
     // Only used when the user enables launch at login.
     internal static string? LoginCommand => Environment.ProcessPath is not { } exe ? null :
-        FrameworkLaunch ? $"\"{exe}\" \"{typeof(App).Assembly.Location}\" --desktop" : $"\"{exe}\"";
+        FrameworkLaunch ? $"\"{exe}\" \"{FrameworkEntry}\" --desktop" : $"\"{exe}\"";
+
+    // Used exclusively when a developer launches the loose DLL through dotnet.exe.
+    private static string FrameworkEntry => Path.Combine(AppContext.BaseDirectory, "ReverieWin.dll");
 
     private Mutex? _instanceMutex;
     private EventWaitHandle? _showEvent;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args is ["--check-bundled-runtime"])
+        {
+            // Exit before settings, single-instance activation, device access and any windows.
+            // An empty Location is the expected result for assemblies in a single file.
+#pragma warning disable IL3000
+            bool privateRuntime = typeof(App).Assembly.Location.Length == 0 &&
+                typeof(object).Assembly.Location.Length == 0 && typeof(Window).Assembly.Location.Length == 0;
+#pragma warning restore IL3000
+            Shutdown(!Environment.Is64BitProcess || Environment.Version.Major != 10 ? 2 :
+                !privateRuntime ? 3 : Resources["UsageFont"] is not FontFamily ? 4 : 0);
+            return;
+        }
         if (e.Args is ["--check-cloud-music-rail"])
         {
             Shutdown(NeteaseProgress.Diagnose());
@@ -45,6 +60,26 @@ public partial class App : Application
             SetPanelDpiContext(-4);
         }
         base.OnStartup(e);
+        if (e.Args is ["--preview-pet-settings"])
+        {
+            AppSettings.Simulation=true;
+            AppSettings.LivePreview=true;
+            AppSettings.Theme="pink";
+            AppSettings.GlowFinish="frost";
+            Environment.SetEnvironmentVariable("REVERIE_SETTINGS","Daily");
+            ShutdownMode=ShutdownMode.OnMainWindowClose;
+            var settings=new SettingsWindow();
+            MainWindow=settings;
+            settings.OpenPetSettingsPreview();
+            return;
+        }
+        if (e.Args is ["--preview-pet-glow"])
+        {
+            // A local sample never acquires the display, tray or instance lock.
+            ShutdownMode = ShutdownMode.OnLastWindowClose;
+            new PetGlowPreview().Show();
+            return;
+        }
         bool live = e.Args.Contains("--simulator-live", StringComparer.OrdinalIgnoreCase);
         if (live || e.Args.Contains("--simulator", StringComparer.OrdinalIgnoreCase))
         {
@@ -232,7 +267,7 @@ public partial class App : Application
             {
                 psi.UseShellExecute=false;
                 psi.CreateNoWindow=true;
-                psi.ArgumentList.Add(typeof(App).Assembly.Location);
+                psi.ArgumentList.Add(FrameworkEntry);
             }
             foreach (var a in args) psi.ArgumentList.Add(a);
             Process.Start(psi);

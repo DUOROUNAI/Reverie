@@ -1,11 +1,12 @@
 Reverie for Windows
 
-这份离线安装包面向 Windows 10 版本 2004 及以上的 x64 电脑。
-请提前安装 .NET 9 桌面运行时 x64。安装器不会下载组件、申请管理员权限或自动启动程序。
-https://dotnet.microsoft.com/download/dotnet/9.0
+适用于 Windows 10 版本 2004 起和 Windows 11 的 x64 电脑。
+程序和模拟器自带 .NET 桌面运行环境，不需要另装。安装器不会下载组件、申请管理员权限或自动启动程序。
+请保留本安装器用于回退和卸载。若回退到旧版 0.2.1，旧程序需要 .NET 9 桌面运行时 x64。
 
 首次使用
-  在开始菜单搜索 Reverie。没有音响屏时可先打开「Reverie Simulator」。
+  打开「Reverie」选择副屏，或者用「Reverie Simulator」在主屏体验。
+  搜索「Reverie Lab」打开图文版产品实验清单，与仓库同一份内容，离线也能看。
   「离线示例」使用演示数据。「跟随本机」读取已保存设置和真实数据，播放按钮直接控制本机播放器。
   F11 收起控制栏，Esc 恢复。模拟器不会接管显示器，也不会保存对原设置的修改。
   正常启动后选择屏幕、内容与轮播。只用时钟、音乐和壁纸时无需登录。
@@ -25,8 +26,10 @@ https://dotnet.microsoft.com/download/dotnet/9.0
   https://aka.ms/WinSDKLicenseURL
 
 English
-  Requires Windows 10 version 2004 or newer, x64, with .NET 9 Desktop Runtime x64.
-  Search Start for Reverie or Reverie Simulator. Open Settings or Exit from the tray.
+  For x64 PCs with Windows 10 version 2004 or later, including Windows 11.
+  This version includes the desktop runtime. Only the older 0.2.1 requires .NET 9 Desktop Runtime x64.
+  Search Start for Reverie, Reverie Simulator or the offline showcase in Reverie Lab.
+  Open Settings or Exit from the tray.
   No account is needed for the clock, wallpaper or music. Includes Rounded M+ 1c under the SIL OFL.
   Keep the installer to update, roll back one version or uninstall after exiting the app.
   App settings, credentials and caches stay in %LOCALAPPDATA%\ReverieWin.

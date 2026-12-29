@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<title>@@TITLE@@</title>
+<style>
+:root{font:16px/1.72 "Microsoft YaHei UI","PingFang SC",sans-serif;color:#342338;background:#fffaf9}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 94% 540px at 0 0,#ffdde7,transparent),radial-gradient(ellipse 80% 620px at 94% 0,#e5defa,transparent)}
+main{width:min(1040px,90%);margin:auto;padding:40px 0 76px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #78517026}
+header strong{font-size:18px}header span,footer{font-size:13px;color:#785771}
+h1{font-size:clamp(29px,4.9vw,54px);line-height:1.26;margin:46px 0 14px;letter-spacing:-.035em}
+p{max-width:46em;margin:0;font-size:clamp(16px,1.6vw,19px);color:#69465a}
+section{margin:44px 0 60px}h2{display:flex;align-items:baseline;gap:14px;font-size:clamp(23px,3vw,31px);margin:0 0 14px}
+h2 span{font:600 16px/1.2 Georgia,serif;letter-spacing:.07em;color:#b14473}
+img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 12px 35px #65406016}
+dl{margin:16px 0 0}dl>div{display:grid;grid-template-columns:32% 1fr;gap:22px;padding:16px 0;border-bottom:1px solid #b880932f}
+dt{font-weight:700;font-size:17px}small{display:block;color:#975273;font-size:12px;font-weight:500}
+dd{margin:0;color:#503847}aside{margin:18px 0 0;padding-left:16px;border-left:3px solid #dd9ab5;color:#785771;font-size:14px}
+@media(max-width:680px){main{padding-top:20px}h1{margin-top:25px}section{margin:30px 0 42px}img{border-radius:9px}dl>div{display:block;padding:13px 0}dt{display:flex;align-items:baseline;gap:10px;margin-bottom:5px}dd{font-size:15px}}
+@media print{body{background:white}img,dl>div{break-inside:avoid}h2{break-after:avoid}}
+</style>
+<main>
+<header><strong>@@TITLE@@</strong><span>@@VERSION@@</span></header>
+<h1>@@HEADLINE@@</h1>
+<p>@@LEAD@@</p>
+@@STORIES@@
+<footer>REVERIE LAB　 /　 @@VERSION@@</footer>
+</main>
+</html>

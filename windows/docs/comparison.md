@@ -4,7 +4,7 @@
 
 [Windows 首页](../../README.md) · [原作中文说明](../../README.zh-CN.md) · [设计同步和画面对照](port.md) · [安装与回退](../distribution/README.md)
 
-对照基准是 [macOS v0.2.0 · de4ff85](https://github.com/Rurutia-Artemis/Reverie/tree/de4ff855f2bf65e2a989e1e8b838e75484998874) 与 Windows 0.2.1 适配源码。本文描述两端仓库里的功能，已安装的旧预览包可能不同。原作由 Rurutia-Artemis 开发，Windows 适配由 DUOROUNAI 维护。
+对照基准是 [macOS v0.2.0 · de4ff85](https://github.com/Rurutia-Artemis/Reverie/tree/de4ff855f2bf65e2a989e1e8b838e75484998874) 与 Windows 0.2.2-preview.6 适配源码。本文描述两端仓库里的功能，已安装的旧预览包可能不同。原作由 Rurutia-Artemis 开发，Windows 适配由 DUOROUNAI 维护。
 
 ## 先看最常用的区别
 
@@ -93,7 +93,7 @@
 | [DockEdgeGuard](../../app/Sources/Screen/DockEdgeGuard.swift) · [SystemGlue](../../app/Sources/App/SystemGlue.swift) | [MainWindow.xaml](../ReverieWin/MainWindow.xaml.cs) · [App.xaml](../ReverieWin/App.xaml.cs) | **平台专属**　Mac 程序坞保护不直接适用。Windows 使用任务栏托盘、窗口消息与 Ctrl+Alt+PgUp/PgDn 翻页 |
 | [ReverieApp](../../app/Sources/App/ReverieApp.swift) · [Config](../../app/Sources/App/Config.swift) · [SettingsStore](../../app/Sources/Settings/SettingsStore.swift) · [SettingsBackend](../../app/Sources/Settings/SettingsBackend.swift) | [App.xaml](../ReverieWin/App.xaml.cs) · [AppSettings](../ReverieWin/Services/AppSettings.cs) · [AmbientSetup](../ReverieWin/AmbientSetup.cs) | **移植**　启动、设置持久化和首次引导按 Windows 实现。两端配置文件不能直接互换，初次设置之后可从托盘再次调整 |
 | [BoundedProcess](../../app/Sources/App/BoundedProcess.swift) · [MemoryWatch](../../app/Sources/App/MemoryWatch.swift) · [ReverieLog](../../app/Sources/App/ReverieLog.swift) | [UsageProbe](../ReverieWin/Services/UsageProbe.cs) · [MainWindow.xaml](../ReverieWin/MainWindow.xaml.cs) | **部分移植**　Windows 有外部查询和可选面板诊断。未确认提供与原作相同的内存阈值告警、受管重启和日志体系 |
-| [UpdateChecker](../../app/Sources/App/UpdateChecker.swift) · [macOS 打包脚本](../../scripts/package-dmg.sh) | [WindowsUpdates](../ReverieWin/Services/WindowsUpdates.cs) · [安装器](../distribution/Setup.cs) · [构建说明](../distribution/README.md) | **平台差异**　Windows 预览版需要 x64 .NET 9 桌面运行时。开启检查后，仅提示 [Windows 仓库](https://github.com/DUOROUNAI/Reverie/releases)的正式版，不自动下载或安装。预览版需手动查看 |
+| [UpdateChecker](../../app/Sources/App/UpdateChecker.swift) · [macOS 打包脚本](../../scripts/package-dmg.sh) | [WindowsUpdates](../ReverieWin/Services/WindowsUpdates.cs) · [安装器](../distribution/Setup.cs) · [构建说明](../distribution/README.md) | **平台差异**　Windows 0.2.2-preview.6 内置 x64 桌面运行时和产品实验清单。0.2.1 需另装 .NET 9。开启检查后，仅提示 [Windows 仓库](https://github.com/DUOROUNAI/Reverie/releases)的正式版，不自动下载或安装。预览版需手动查看 |
 | [RemoteProtocol](../../app/Sources/Remote/RemoteProtocol.swift) · [RemoteServer](../../app/Sources/Remote/RemoteServer.swift) · [RemoteStateBridge](../../app/Sources/Remote/RemoteStateBridge.swift) | [RemoteProtocol](../ReverieWin/Services/RemoteProtocol.cs) · [RemoteServer](../ReverieWin/Services/RemoteServer.cs) · [RemoteStateBridge](../ReverieWin/Services/RemoteStateBridge.cs) · [MainWindow.Remote](../ReverieWin/MainWindow.Remote.cs) | **实验性**　有 v1 协议、配对与状态桥接代码。Android 客户端发现、完整配对、控制与断线重连尚未作跨设备验收 |
 | [Fixtures](../../app/Sources/Fixtures/Fixtures.swift) · [原作测试](../../app/Tests/) | [Windows 校准入口](../tests/Calibration/Calibration.cs) · [画面对照](../tests/Calibration/CompareWidgets.ps1) | **验证方式不同**　原作逻辑测试与 Windows 离线套件不能直接按用例数换算。画面对照只量指定的 17 个位置 |
 

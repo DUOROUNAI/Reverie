@@ -40,7 +40,14 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         var envPage = Environment.GetEnvironmentVariable("REVERIE_SETTINGS")
             ?? Environment.GetEnvironmentVariable("REVERIE_SETTINGS_PAGE");
-        if (!string.IsNullOrWhiteSpace(envPage) && Enum.TryParse<SettingsPane>(envPage, true, out var sp))
+        if (envPage=="PetGlow")
+        {
+            _pane=SettingsPane.Daily;
+            Loaded+=(_,_)=>Dispatcher.InvokeAsync(()=>{ if(_pane==SettingsPane.Daily) _paneScroll?.ScrollToEnd(); },
+                System.Windows.Threading.DispatcherPriority.ContextIdle);
+            Environment.SetEnvironmentVariable("REVERIE_SETTINGS",null);
+        }
+        else if (!string.IsNullOrWhiteSpace(envPage) && Enum.TryParse<SettingsPane>(envPage, true, out var sp))
             _pane = sp;
         FilterAmbientTabs();
         ThemedFrame.Attach(this);
@@ -212,7 +219,7 @@ public partial class SettingsWindow : Window
         if(_pane!=SettingsPane.Wallpaper)_wallpaper?.Suspend();
         Background = _t.BgBrush;
         ApplyWindowGlow();
-        Title = L("Reverie 设置", "Reverie Settings");
+        Title = PetSettingsTour ? L("Reverie 设置 · 预览","Reverie Settings · Preview") : L("Reverie 设置", "Reverie Settings");
         if (Content is ThemedFrame frame) frame.Refresh(_t);
 
         var root = new Grid();
@@ -360,36 +367,41 @@ public partial class SettingsWindow : Window
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // title + items
-        var rail=new Grid {Margin=new Thickness(0,58,0,0)};
-        var top = new StackPanel { Orientation = Orientation.Vertical };
-        rail.Children.Add(top);
+        // SettingsWindow.swift: one 44-unit row per button, with 4 units between
+        // rows. Give the highlight that same row so DPI rounding applies once.
+        const double itemHeight=44, spacing=4;
+        var rail=new Grid {Margin=new Thickness(0,56,0,0)};
+        rail.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
         var title = Sk.Tb(L("设置", "Settings"), 26, 700, Sk.Brush(_t.Text));
         title.Height = 40;
         title.Margin = new Thickness(12, 0, 0, 16);
         title.VerticalAlignment = VerticalAlignment.Center;
-        top.Children.Add(title);
+        rail.Children.Add(title);
 
         foreach (var p in _order)
         {
-            var item = new Grid { Height = 44, Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand, Background = Brushes.Transparent };
+            rail.RowDefinitions.Add(new RowDefinition { Height=new GridLength(spacing) });
+            int slot=rail.RowDefinitions.Count;
+            rail.RowDefinitions.Add(new RowDefinition { Height=new GridLength(itemHeight) });
+            var item = new Grid { Cursor=Cursors.Hand, Background=Brushes.Transparent };
             bool selected = p == _pane;
             var bg = new Border { CornerRadius = new CornerRadius(22), Background=Brushes.Transparent };
             if(selected)
             {
                 var raised=Sk.PanelSurface(_t,22,false);
-                raised.Height=44;
-                raised.VerticalAlignment=VerticalAlignment.Top;
-                raised.Margin=new Thickness(0,58+48*_order.IndexOf(p),0,0);
-                rail.Children.Insert(0,raised);
-                if(IsLoaded && _lastPane!=null && _lastPane!=p && SystemParameters.ClientAreaAnimation)
+                raised.Name="RailHighlight";
+                Grid.SetRow(raised,slot);
+                Panel.SetZIndex(raised,-1);
+                rail.Children.Add(raised);
+                if(IsLoaded && _lastPane is {} previous && previous!=p && _order.Contains(previous) && SystemParameters.ClientAreaAnimation)
                 {
                     var shift=new TranslateTransform();
                     raised.RenderTransform=shift;
-                    double distance=(_order.IndexOf(_lastPane.Value)-_order.IndexOf(p))*48;
+                    double distance=(_order.IndexOf(previous)-_order.IndexOf(p))*(itemHeight+spacing);
                     shift.BeginAnimation(TranslateTransform.YProperty,
                         new System.Windows.Media.Animation.DoubleAnimation(distance,0,TimeSpan.FromMilliseconds(180))
-                        {EasingFunction=new System.Windows.Media.Animation.CubicEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut}});
+                        {FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop,
+                         EasingFunction=new System.Windows.Media.Animation.CubicEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut}});
                 }
             }
             item.Children.Add(bg);
@@ -424,8 +436,8 @@ public partial class SettingsWindow : Window
             meta.Margin = new Thickness(6, 0, 0, 0);
             meta.TextWrapping = TextWrapping.NoWrap;
             // ViewThatFits: when label + meta do not fit, the meta is hidden and the label stays whole.
-            label.Measure(new Size(double.PositiveInfinity, 44));
-            meta.Measure(new Size(double.PositiveInfinity, 44));
+            label.Measure(new Size(double.PositiveInfinity, itemHeight));
+            meta.Measure(new Size(double.PositiveInfinity, itemHeight));
             double railAvail = 204 - 26 - 18 - 12;
             if (label.DesiredSize.Width + 6 + meta.DesiredSize.Width > railAvail) meta.Visibility = Visibility.Collapsed;
             Grid.SetColumn(meta, 2);
@@ -443,7 +455,8 @@ public partial class SettingsWindow : Window
                 _pane = p;
                 RebuildAll();
             };
-            top.Children.Add(tab);
+            Grid.SetRow(tab,slot);
+            rail.Children.Add(tab);
         }
         grid.Children.Add(rail);
 

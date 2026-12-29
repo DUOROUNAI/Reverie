@@ -23,6 +23,10 @@ internal sealed class Package
     readonly string root;
     readonly string[] manifest;
     readonly HashSet<string> payload;
+    readonly HashSet<string> legacyFiles;
+    const string Legacy = "Reverie.Windows.1";
+    const string Extracting = "Reverie.Windows.2";
+    const string Bundled = "Reverie.Windows.3";
     public string Current { get { return Path.Combine(root, "Current"); } }
     public string Previous { get { return Path.Combine(root, "Previous"); } }
     string Pending { get { return Path.Combine(root, "Pending"); } }
@@ -68,9 +72,22 @@ internal sealed class Package
         using (var reader = new StreamReader(Resource("Manifest")))
             manifest = reader.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         payload = new HashSet<string>(manifest.Skip(2).Select(s => s.Substring(65)), StringComparer.Ordinal);
-        Check(payload.Count == manifest.Length - 2 && payload.Contains("ReverieWin.exe"));
-        foreach (string file in payload)
-            Check(Regex.IsMatch(file, @"^(?:[A-Za-z0-9._-]+\.(?:exe|dll|json|txt)|Resources/Reverie\.ico)$"));
+        Check(manifest[0] == Bundled && payload.Count == manifest.Length - 2 &&
+            payload.Contains("ReverieWin.exe") && payload.Contains("Reverie-Lab.html"));
+        using (var reader = new StreamReader(Resource("LegacyFiles")))
+            legacyFiles = new HashSet<string>(reader.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+        foreach (string file in payload.Concat(legacyFiles))
+            Check(Regex.IsMatch(file, @"^(?:[A-Za-z0-9._-]+\.(?:exe|dll|json|txt)|Resources/Reverie\.ico|Reverie-Lab\.html)$"));
+    }
+
+    // Only the lists embedded at build time authorize file operations.
+    HashSet<string> FilesFor(string format)
+    {
+        // The first self-contained preview embedded all native DLLs.
+        if (format == Extracting)
+            return new HashSet<string>(payload.Where(n => !n.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)), StringComparer.Ordinal);
+        Check(format == Legacy || format == Bundled);
+        return format == Legacy ? legacyFiles : payload;
     }
 
     public string InstalledVersion(string slot, bool verify = false)
@@ -80,9 +97,10 @@ internal sealed class Package
         var marker = Path.Combine(slot, Index);
         Check(File.Exists(marker) && new FileInfo(marker).Length < 16384);
         string[] lines = File.ReadAllLines(marker);
-        Check(lines.Length == manifest.Length && lines[0] == "Reverie.Windows.1" &&
+        Check(lines.Length >= 3 &&
               Regex.IsMatch(lines[1], @"^[A-Za-z0-9][A-Za-z0-9._-]{0,48}$"));
-        var remaining = new HashSet<string>(payload, StringComparer.Ordinal);
+        var remaining = new HashSet<string>(FilesFor(lines[0]), StringComparer.Ordinal);
+        Check(lines.Length == remaining.Count + 2);
         foreach (string line in lines.Skip(2))
         {
             Check(line.Length > 65 && line[64] == ' ' && remaining.Remove(line.Substring(65)));
@@ -112,7 +130,8 @@ internal sealed class Package
         if (InstalledVersion(slot, true) == "") return;
         string saved = Path.Combine(root, "Retained-" + Guid.NewGuid().ToString("N"));
         Move(slot, saved);
-        foreach (string file in payload) File.Delete(Path.Combine(saved, file));
+        foreach (string file in FilesFor(File.ReadLines(Path.Combine(saved, Index)).First()))
+            File.Delete(Path.Combine(saved, file));
         File.Delete(Path.Combine(saved, Index));
         RemoveIfEmpty(Path.Combine(saved, "Resources"));
         RemoveIfEmpty(saved);
@@ -138,23 +157,42 @@ internal sealed class Package
         }
     }
 
-    static void RequireRuntime()
+    internal static void RequireSystem(Version system, bool x64)
     {
+        if (!x64)
+            throw new InvalidOperationException(Text("此安装包需要 64 位 Windows（x64）。",
+                "This package requires 64-bit Windows (x64)."));
+        if (system < new Version(10, 0, 19041))
+            throw new InvalidOperationException(Text(
+                "需要 Windows 10 版本 2004（内部版本 19041）或更高版本，也支持 Windows 11。\n当前检测到 ",
+                "Requires Windows 10 version 2004 (build 19041) or later, including Windows 11.\nDetected ") + system);
+    }
+
+    static void RequireLegacyRuntime()
+    {
+#if REHEARSAL
+        if (LegacyAvailable) return;
+#else
         string[] roots = {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet"),
             Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\dotnet\Setup\InstalledVersions\x64", "InstallLocation", null) as string
         };
-        if (Environment.OSVersion.Version >= new Version(10, 0, 19041) &&
-            roots.Where(p => !String.IsNullOrEmpty(p)).Any(rootDir => new[] {"Microsoft.WindowsDesktop.App", "Microsoft.NETCore.App"}.All(framework =>
+        if (roots.Where(p => !String.IsNullOrEmpty(p)).Any(rootDir => new[] {"Microsoft.WindowsDesktop.App", "Microsoft.NETCore.App"}.All(framework =>
             {
                 string shared = Path.Combine(rootDir, "shared", framework);
                 return Directory.Exists(shared) && Directory.EnumerateDirectories(shared, "9.0.*").Any(dir =>
                     Regex.IsMatch(Path.GetFileName(dir), @"^9\.0\.[0-9]+$") && File.Exists(Path.Combine(dir, framework + ".deps.json")));
             }))) return;
-        throw new InvalidOperationException(Text("需要 Windows 10 版本 2004 或更新系统，以及 .NET 9 桌面运行时 x64。",
-            "Requires Windows 10 version 2004 or later and .NET 9 Desktop Runtime x64.") +
+#endif
+        throw new InvalidOperationException(Text("旧版需要 .NET 9 桌面运行时 x64，但未检测到该组件。当前版本已保留。仅在需要回退时补装。",
+            "The previous build requires .NET 9 Desktop Runtime x64. The current version has been kept. Install this runtime only for rollback.") +
             "\nhttps://dotnet.microsoft.com/download/dotnet/9.0");
     }
+
+#if REHEARSAL
+    internal static bool LegacyAvailable;
+    internal IEnumerable<string> LegacyNames { get { return legacyFiles; } }
+#endif
 
     void Promote(string next)
     {
@@ -175,7 +213,7 @@ internal sealed class Package
 
     public void Install()
     {
-        RequireRuntime();
+        RequireSystem(Environment.OSVersion.Version, Environment.Is64BitOperatingSystem);
         Recover();
         if (InstalledVersion(Current, true) == Version &&
             File.ReadAllLines(Path.Combine(Current, Index)).SequenceEqual(manifest)) return;
@@ -200,7 +238,14 @@ internal sealed class Package
         finally { if (Directory.Exists(stage)) Retire(stage); }
     }
 
-    public void Rollback() { RequireRuntime(); Promote(Previous); }
+    public void Rollback()
+    {
+        RequireSystem(Environment.OSVersion.Version, Environment.Is64BitOperatingSystem);
+        Recover();
+        Check(InstalledVersion(Previous, true) != "");
+        if (File.ReadLines(Path.Combine(Previous, Index)).First() == Legacy) RequireLegacyRuntime();
+        Promote(Previous);
+    }
 
     public void Uninstall()
     {
@@ -218,17 +263,22 @@ internal sealed class Package
         NoLink(folder);
         if (!remove) Directory.CreateDirectory(folder);
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-        foreach (string title in new[] { "Reverie", "Reverie Simulator" })
+        bool hasLab = !remove && File.ReadLines(Path.Combine(Current, Index)).First() != Legacy;
+        const string labTitle = "Reverie Lab";
+        foreach (string title in new[] { "Reverie", "Reverie Simulator", labTitle })
         {
             string link = Path.Combine(folder, title + ".lnk");
-            if (remove && !File.Exists(link)) continue;
+            bool lab = title == labTitle;
+            string target = lab ? Path.Combine(Current, "Reverie-Lab.html") : Exe;
+            bool deleteLink = remove || (lab && !hasLab);
+            if (deleteLink && !File.Exists(link)) continue;
             NoLink(link);
             dynamic shortcut = shell.CreateShortcut(link);
-            if (File.Exists(link) && !String.Equals((string)shortcut.TargetPath, Exe, StringComparison.OrdinalIgnoreCase))
+            if (File.Exists(link) && !String.Equals((string)shortcut.TargetPath, target, StringComparison.OrdinalIgnoreCase))
                 throw new IOException(Text("请先保留同名的开始菜单快捷方式。", "A Start menu shortcut with that name already exists."));
-            if (remove) { File.Delete(link); continue; }
-            shortcut.TargetPath = Exe;
-            shortcut.Arguments = title == "Reverie" ? "" : "--simulator";
+            if (deleteLink) { File.Delete(link); continue; }
+            shortcut.TargetPath = target;
+            shortcut.Arguments = title == "Reverie Simulator" ? "--simulator" : "";
             shortcut.WorkingDirectory = Current;
             shortcut.Save();
         }
@@ -286,8 +336,8 @@ internal sealed class Package
             label(current == "" ? Text("仅安装到当前 Windows 用户。", "Install for this Windows user only.")
                 : Text("当前版本  ", "Installed  ") + current + (previous == "" ? "" : Text("    可回退到  ", "    Previous  ") + previous), 51, 24);
             label(Current, 81, 44);
-            label(Text("保留此安装器以便维护。更新、回退和卸载都会保留设置、凭据和缓存。",
-                "Keep this installer for maintenance. Updates, rollback and uninstall preserve settings, credentials and caches."), 133, 50);
+            label(Text("已内置运行环境，无需另装 .NET。请保留此安装器，更新、回退和卸载都会保留个人设置。",
+                "Runtime included. Keep this installer for updates, rollback and removal. Your preferences are retained."), 133, 50);
             Action<string,int,bool,Action> action = (title, x, enabled, apply) =>
             {
                 var button = new Button { Left = x, Top = 190, Width = 150, Height = 38, Text = title, Enabled = enabled,
@@ -313,7 +363,10 @@ internal sealed class Package
                                 Current + "\n" + ex.Message); panel.Close(); return;
                         }
                         MessageBox.Show(panel, remove ? Text("已卸载，个人设置仍保留。", "Uninstalled. Personal settings were retained.") :
-                            Text("已完成。请在开始菜单搜索 Reverie 或 Reverie Simulator。", "Done. Search Start for Reverie or Reverie Simulator."), "Reverie");
+                            File.Exists(Path.Combine(Current, "Reverie-Lab.html")) ?
+                            Text("安装完成。在开始菜单搜索 Reverie，或打开 Reverie Lab 查看图文成果。",
+                                "Done. Search Start for Reverie or open the showcase in Reverie Lab.") :
+                            Text("已完成。请在开始菜单搜索 Reverie。", "Done. Search Start for Reverie."), "Reverie");
                         panel.Close();
                     }
                     catch (Exception ex)

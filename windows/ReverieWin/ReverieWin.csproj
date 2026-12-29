@@ -14,17 +14,31 @@
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>0.2.1</Version>
+    <Version>0.2.2-preview.6</Version>
     <AssemblyTitle>Reverie</AssemblyTitle>
     <Product>Reverie for Windows</Product>
   </PropertyGroup>
+  <!-- Keep the upstream .NET 9 source checks usable. Distribution uses the
+       private LTS runtime and the same WPF entry points for both modes. -->
+  <PropertyGroup Condition="'$(ReverieBundle)' == 'true'">
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Install native binaries beside the app. A locked TEMP\.net must
+         never prevent the managed startup code from running. -->
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>None</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
   <ItemGroup>
-    <Content Include="Resources\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
-    <Content Condition="Exists('Resources\LiveFonts\live-fonts.py')" Include="Resources\LiveFonts\live-fonts.py" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Resources\Reverie.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <Content Condition="Exists('Resources\LiveFonts\live-fonts.py')" Include="Resources\LiveFonts\live-fonts.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <Content Include="Resources\Reverie.ico" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Resource Include="Resources\icon.png" />
     <Resource Include="..\..\app\Resources\Fonts\MPLUSRounded1c-*.ttf" Link="Resources\Fonts\%(Filename)%(Extension)" />
     <Resource Include="Resources\PanelTone.ps" />
+    <Resource Include="..\showcase\guide\moon-clock.png" Link="Resources\PetGlowMoon.png" />
   </ItemGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
@@ -42,4 +56,16 @@
   <ItemGroup Condition="'$(Calibration)' == 'true'">
     <Compile Include="..\tests\Calibration\Calibration.cs" Link="Calibration.cs" />
   </ItemGroup>
+  <Target Name="WriteBundleAudit" AfterTargets="PrepareForBundle" Condition="'$(ReverieBundle)' == 'true'">
+    <MakeDir Directories="$(PublishDir)audit" />
+    <WriteLinesToFile File="$(PublishDir)audit/inputs.txt"
+        Lines="@(FilesToBundle->'%(RelativePath)|%(NuGetPackageId)|%(NuGetPackageVersion)|%(FullPath)')" Overwrite="true" />
+    <Copy SourceFiles="$(TargetPath);$(ProjectDepsFilePath);$(ProjectRuntimeConfigFilePath)" DestinationFolder="$(PublishDir)audit" />
+  </Target>
+  <Target Name="SealBundle" AfterTargets="Publish" Condition="'$(ReverieBundle)' == 'true'">
+    <GetFileHash Files="$(PublishDir)ReverieWin.exe" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="BundleHash" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(PublishDir)audit/bundle.sha256" Lines="$(BundleHash)" Overwrite="true" />
+  </Target>
 </Project>

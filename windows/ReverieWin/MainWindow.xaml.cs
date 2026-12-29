@@ -81,10 +81,13 @@ public partial class MainWindow : Window
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string lParam, uint flags, uint timeout, out IntPtr result);
+    private static extern int RegisterWindowMessage(string message);
+    private int _taskbarCreated;
+    private DispatcherTimer? _trayRetry;
 
     private const int WM_TRAYICON = 0x8002;
     private const uint NIM_ADD = 0;
+    private const uint NIM_MODIFY = 1;
     private const uint NIM_DELETE = 2;
     private const uint NIF_MESSAGE = 0x1;
     private const uint NIF_ICON = 0x2;
@@ -382,6 +385,7 @@ public partial class MainWindow : Window
     private void StopPanelData()
     {
         _closingPanel = true;
+        _trayRetry?.Stop();
         _spectrum?.Dispose();
         DayWeather.Clear();
         _usageTimer.Stop();
@@ -900,22 +904,29 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Independent tray icon: settings and page switching without touching the panel.</summary>
-    private void InitTray()
+    private void InitTray(int attempt=0)
     {
+        if (_closingPanel || _simulator || _shotPath!=null || _settingsShot!=null) return;
+        _trayRetry?.Stop();
+        _trayRetry=null;
         try
         {
+            if (_taskbarCreated==0) _taskbarCreated=RegisterWindowMessage("TaskbarCreated");
             var hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd == IntPtr.Zero) { TrayLog("tray failed: hwnd=0"); return; }
             var icoPath = Path.Combine(AppContext.BaseDirectory, "Resources", "Reverie.ico");
-            _trayIcon = LoadImage(IntPtr.Zero, icoPath, 1, 32, 32, 0x0010);
+            if (_trayIcon == IntPtr.Zero) _trayIcon = LoadImage(IntPtr.Zero, icoPath, 1, 32, 32, 0x0010);
             if (_trayIcon == IntPtr.Zero) _trayIcon = LoadImage(IntPtr.Zero, icoPath, 1, 16, 16, 0x0010);
             var data = NewTrayData(hwnd);
-            var ok = Shell_NotifyIconW(NIM_ADD, ref data);
+            var ok = Shell_NotifyIconW(NIM_ADD, ref data) || Shell_NotifyIconW(NIM_MODIFY, ref data);
             TrayLog("native tray add=" + ok + " err=" + Marshal.GetLastWin32Error() + " icon=" + _trayIcon + " exists=" + File.Exists(icoPath));
-            if (ok)
+            // Explorer may broadcast the message before its notification area is ready.
+            // Respect the user's Windows choice of pinned or overflow location.
+            if (!ok && attempt<5)
             {
-                // Keep the icon in the tray overflow (the "^" hidden-icons flyout), not pinned next to the clock.
-                EnsureTrayInOverflow(0);
+                _trayRetry=new DispatcherTimer { Interval=TimeSpan.FromSeconds(attempt+1) };
+                _trayRetry.Tick+=(_,_)=>InitTray(attempt+1);
+                _trayRetry.Start();
             }
         }
         catch (Exception ex)
@@ -993,49 +1004,6 @@ public partial class MainWindow : Window
         catch { return false; }
     }
 
-    /// <summary>
-    /// Keep the tray icon in the overflow flyout (hidden icons). Windows 11 remembers a per-exe
-    /// "IsPromoted" flag in NotifyIconSettings; clear it if an older build pinned the icon to the
-    /// taskbar next to the clock. Retry briefly until Explorer has created the key after NIM_ADD.
-    /// </summary>
-    private void EnsureTrayInOverflow(int attempt)
-    {
-        if (attempt > 6) return;
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(attempt == 0 ? 1000 : 1500) };
-        timer.Tick += (_, _) =>
-        {
-            timer.Stop();
-            if (TryKeepTrayInOverflow()) return;
-            EnsureTrayInOverflow(attempt + 1);
-        };
-        timer.Start();
-    }
-
-    private static bool TryKeepTrayInOverflow()
-    {
-        try
-        {
-            using var root = Registry.CurrentUser.OpenSubKey(@"Control Panel\\NotifyIconSettings", true);
-            if (root is null) return false;
-            foreach (var name in root.GetSubKeyNames())
-            {
-                using var sub = root.OpenSubKey(name, true);
-                var path = sub?.GetValue("ExecutablePath") as string ?? "";
-                if (!path.EndsWith("ReverieWin.exe", StringComparison.OrdinalIgnoreCase)) continue;
-                var current = sub!.GetValue("IsPromoted");
-                if (current is int v && v == 0) return true;
-                sub.SetValue("IsPromoted", 0, RegistryValueKind.DWord);
-                TrayLog("overflow: " + name + " path=" + path);
-                SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, IntPtr.Zero, "TraySettings", 2, 1000, out _);
-                return true;
-            }
-        }
-        catch (Exception ex)
-        {
-            TrayLog("overflow failed: " + ex.Message);
-        }
-        return false;
-    }
 
     /// <summary>Secondary-screen right-click menu was removed; billing is changed in Settings now.</summary>
     private void RefreshBillingMenu() { }
@@ -4189,6 +4157,7 @@ public partial class MainWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (_taskbarCreated!=0 && msg==_taskbarCreated) InitTray();
         const int WM_SHOWWINDOW = 0x18, WM_WINDOWPOSCHANGED = 0x47, WM_STYLECHANGED = 0x7D;
         if ((msg == WM_SHOWWINDOW && wParam == IntPtr.Zero) ||
             (msg is WM_WINDOWPOSCHANGED or WM_STYLECHANGED && !IsWindowVisible(hwnd)))

@@ -42,9 +42,51 @@ public partial class MainWindow
             Check(w._boardLayout!.Pages.Count==6 && w._boardPage!.Id==AmbientPlan.Clock,"real schedule");
             Check(w._duration==TimeSpan.Zero && !w._playing && !w._smtc.Connected,"no fake track");
             Check(!AppSettings.UpdateCredential("dummy",null),"no credential changes");
+            System.Diagnostics.ProcessStartInfo? requested=null;
+            Check(RequestOriginalSettings(()=>true,_=>throw new Exception("unexpected launch")),"wake existing settings without launching");
+            Check(RequestOriginalSettings(()=>false,info=>{ requested=info;return new System.Diagnostics.Process(); }) &&
+                requested is {Arguments:"--settings",UseShellExecute:false,CreateNoWindow:true} &&
+                requested.FileName==Path.Combine(AppContext.BaseDirectory,"ReverieWin.exe") &&
+                requested.WorkingDirectory==AppContext.BaseDirectory,"cold start sibling settings without simulator flags");
+            Check(!RequestOriginalSettings(()=>false,_=>throw new System.ComponentModel.Win32Exception(2)) &&
+                !RequestOriginalSettings(()=>false,_=>null),"report missing settings launcher");
             session.Inspect=true;
             w.UpdateSimulatorChrome();
             Check(session.Details?.Text.Contains("1920")==false,"no fake artwork");
+            // The calibration build uses a unique temporary profile. Never generate a
+            // heartbeat in the user's profile or in a regular live simulator session.
+            var oldPlan=AppSettings.Daily;
+            var statusFile=Path.Combine(AppSettings.FolderPath,"pet-presence.json");
+            try
+            {
+                AppSettings.Daily=new DayPlan { PetGlowMode="auto" };
+                w.ScenesTick();
+                Check(w._thinking==null && w.LiveDetails().Contains(Sk.Tr("未收到状态","No signal")),
+                    "no signal means no live demo");
+                void Signal(string state,int age)
+                {
+                    File.WriteAllText(statusFile,System.Text.Json.JsonSerializer.Serialize(
+                        new { v=1,updatedAt=DateTime.UtcNow.AddSeconds(-age),state,model="gemini" }));
+                    w.ScenesTick();
+                }
+                Signal("thinking",0);
+                Check(w._thinking?.Visibility==Visibility.Visible && w.LiveDetails().Contains(Sk.Tr("思考中","Thinking")),
+                    "fresh signal lights actual simulator canvas");
+                Signal("idle",0);
+                Check(w.LiveDetails().Contains(Sk.Tr("已连接 · 空闲","Connected · idle")),"connected idle is distinct");
+                Signal("thinking",20);
+                Check(w.LiveDetails().Contains(Sk.Tr("未收到状态","No signal")),"expired signal");
+                AppSettings.Daily.PetGlowMode="manual";
+                w.ScenesTick();
+                Check(w._thinking?.Visibility==Visibility.Visible && w.LiveDetails().Contains(Sk.Tr("手动常亮","Manual")),
+                    "manual light independent of heartbeat");
+            }
+            finally
+            {
+                File.Delete(statusFile);
+                AppSettings.Daily=oldPlan;
+                w._thinking?.Update(default,false,false);
+            }
             w.SetCompact(true);
             w.UpdateLayout();
             Check(session.Details?.Visibility==Visibility.Collapsed && session.Tabs.Visibility==Visibility.Collapsed &&

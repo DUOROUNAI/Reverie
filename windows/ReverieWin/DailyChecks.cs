@@ -26,6 +26,7 @@ public partial class MainWindow
         ApplyTheme();
         StudioPlacementChecks.Run();
         _checks+=MachinePulse.Check()+PetPresence.Check();
+        CheckGlow(folder);
         var plan=new AmbientPlan{ClockX=0};
         var clock=new AmbientClock(plan,BoardCanvas.FromScreen(1920,462),Colors.White);
         var home=clock.Bounds;
@@ -95,6 +96,12 @@ public partial class MainWindow
         Check(invalid,"incomplete forecast");
         AppSettings.Ambient=new AmbientPlan{Enabled=true,IncludeUsage=false,Windowed=true,Order=[DayPlan.Key,AmbientPlan.Clock,AmbientPlan.Music]};
         Check(!AppSettings.UsageEnabled,"no accounts");
+        Check(new DayPlan{Pets=true}.Clean().LightingMode=="off","do not reactivate old signal when accounts are disabled");
+        var glowPlan=new DayPlan{PetGlowMode="manual",PetGlowColor="auto",Pets=true}.Clean();
+        glowPlan.SetLightingColor("claude");
+        Check(!glowPlan.Pets && glowPlan.LightingColor=="claude" && glowPlan.PetGlowColor=="auto","manual light without signal");
+        glowPlan.PetGlowMode="auto";
+        Check(glowPlan.Clean().Pets && glowPlan.LightingColor=="auto","restore automatic light preference");
         foreach(var profile in Enum.GetValues<BoardProfile>())
         {
             var grid=new BoardLayout{Grid=MagneticGrid.Standard(profile),Pages=[DayPlan.Page(profile)]};
@@ -102,7 +109,7 @@ public partial class MainWindow
             var pages=new BoardSettings().DisplayLayout(profile).Pages;
             Check(pages.Count==3 && pages[0].Id==DayPlan.Key && !pages.Any(AmbientPlan.IsUsage),"everyday pages "+profile);
         }
-        AppSettings.Daily=new DayPlan{Tasks=["PRIVATE"],Photos=[@"C:\PRIVATE.png"],App="PRIVATE",Event="PRIVATE",City="PRIVATE"};
+        AppSettings.Daily=new DayPlan{Tasks=["PRIVATE"],Photos=[@"C:\PRIVATE.png"],App="PRIVATE",Event="PRIVATE",City="PRIVATE",PetGlowColor="claude"};
         var board=new BoardSettings();
         var layout=board.LayoutFor(BoardProfile.ultrawide);
         var widget=layout.Pages[0].Widgets[0];
@@ -123,7 +130,9 @@ public partial class MainWindow
         Check(share.Commit() && AppSettings.CardRadius==32 && AppSettings.Daily.Event=="PRIVATE","apply");
         Check(undo.Commit(),"undo");
         AppSettings.CardRadius=4;
+        AppSettings.Daily.PetGlowColor="auto";
         AppSettings.Load();
+        Check(AppSettings.Daily.PetGlowColor=="claude","restore manual pet color from local settings");
         Check(AppSettings.TileTextPercent==110 && AppSettings.CardRadius==48 && AppSettings.CardShadowPercent==50 && AppSettings.Daily.Event=="PRIVATE" &&
               AppSettings.BoardLayout==undo.Layout && !AppSettings.UsageEnabled,"reload");
         var manual=new BoardSettings();
@@ -157,7 +166,22 @@ public partial class MainWindow
         foreach(string language in new[]{"zh","en"})
         {
             AppSettings.Language=language;
-            var panel=new SettingsWindow(this).DayScreen();
+            var view=new SettingsWindow(this);
+            var panel=view.DayScreen();
+            void Choose(string name)
+            {
+                panel.Measure(new Size(1160,760));panel.Arrange(new Rect(0,0,1160,760));panel.UpdateLayout();
+                var buttons=Descendants(panel).OfType<System.Windows.Controls.Button>().ToArray();
+                var b=buttons.FirstOrDefault(button=>System.Windows.Automation.AutomationProperties.GetName(button)==name)
+                    ?? throw new InvalidOperationException("Missing "+name+" in "+string.Join(",",
+                        buttons.Select(button=>System.Windows.Automation.AutomationProperties.GetName(button))));
+                b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            }
+            Choose(language=="zh"?"手动常亮":"Manual");
+            Choose("Gemini");
+            Check(view.DayDraft?.LightingColor=="gemini" && view.DayDraft.LightingMode=="manual","manual lighting without AI accounts");
+            Choose(language=="zh"?"自动联动":"Auto");
+            Check(view.DayDraft?.LightingMode=="auto" && view.DayDraft.LightingColor=="auto","automatic signal independent of color");
             panel.Measure(new Size(1160,760));panel.Arrange(new Rect(0,0,1160,760));panel.UpdateLayout();
             var img=new RenderTargetBitmap(1160,760,96,96,PixelFormats.Pbgra32);
             img.Render(panel);
@@ -166,6 +190,111 @@ public partial class MainWindow
             Check(file.Length>30000,"Daily settings "+language);
         }
         Console.WriteLine($"PASS {_checks} daily, scene and sharing checks");
+    }
+
+    private void CheckGlow(string folder)
+    {
+        var layer=new PetThinkingGlow();
+        var now=DateTimeOffset.UtcNow;
+        Check(new DayPlan().Clean().PetGlowColor=="auto" &&
+            new DayPlan {PetGlowColor="other"}.Clean().PetGlowColor=="auto","old or invalid settings follow AI");
+        foreach (var (_,model) in PetGlowColors.Models)
+        {
+            var pet=PetPresence.Sample("thinking",model,now);
+            Check(pet.Thinking && PetGlowColors.Resolve("auto",pet.Model)==model,"auto "+model);
+            foreach (var (_,choice) in PetGlowColors.Models)
+                Check(PetGlowColors.Resolve(choice,pet.Model)==choice && pet.Model==model,"fixed color "+choice);
+        }
+        var chosen="auto";
+        var picker=PetGlowPreview.ColorPicker(new SkBuilder(SettingsTheme.For("night"),()=>{}),chosen,x=>chosen=x);
+        foreach (var id in new[]{"deepseek","gpt","gemini","claude","auto"})
+        {
+            int index=Array.FindIndex(PetGlowColors.Models,p=>p.Value==id)+1;
+            var button=Descendants(picker).OfType<System.Windows.Controls.Button>().ElementAt(index);
+            button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Check(chosen==id,"manual choice "+id);
+        }
+        Check(!layer.IsHitTestVisible && !layer.Focusable,"glow passes pointer input through");
+        layer.Update(default,false,false,"gemini",true);
+        Check(layer.Visibility==Visibility.Visible,"manual glow with no connected pet");
+        layer.Update(default,false,false);
+        Check(layer.Visibility==Visibility.Collapsed,"stop manual lighting when switching to waiting for signal");
+        foreach (var (w,h) in new[]{(1920,462),(2304,528),(390,800),(512,512)})
+        {
+            var colors=new HashSet<uint>();
+            foreach (string model in new[]{"deepseek","gpt","gemini","claude","unknown"})
+            foreach (bool light in new[]{false,true})
+            {
+                var signal=PetPresence.Sample("thinking",model,now);
+                layer.Update(signal,light,false);
+                layer.Measure(new Size(w,h));layer.Arrange(new Rect(0,0,w,h));layer.UpdateLayout();
+                var shot=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+                shot.Render(layer);
+                uint Pixel(int x,int y)
+                {
+                    var pixel=new uint[1];
+                    shot.CopyPixels(new Int32Rect(x,y,1,1),pixel,4,0);
+                    return pixel[0];
+                }
+                Check(signal.Thinking && layer.Visibility==Visibility.Visible && !layer.HasAnimatedProperties,
+                    "reduced motion keeps a static glow");
+                Check(Pixel(w/2,h/2)==0 && Pixel(w/2,1)>0 && Pixel(w/2,h-2)>0 &&
+                    Pixel(1,h/2)>0 && Pixel(w-2,h/2)>0,"glow on four edges only");
+                Check(colors.Add(Pixel(w/2,1)),"model and theme have distinct colors");
+                if(model=="deepseek")
+                {
+                    var fixedSignal=PetPresence.Sample("thinking","claude",now);
+                    layer.Update(fixedSignal,light,false,"deepseek");
+                    var fixedImage=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+                    fixedImage.Render(layer);
+                    var pixel=new uint[1];
+                    fixedImage.CopyPixels(new Int32Rect(w/2,1,1,1),pixel,4,0);
+                    Check(pixel[0]==Pixel(w/2,1),"override uses chosen color during another AI's signal");
+                }
+            }
+            layer.Update(PetPresence.Sample("sleeping","deepseek",now),false,false);
+            Check(layer.Visibility==Visibility.Collapsed,"sleep clears glow");
+            layer.Update(PetPresence.Sample("thinking","gpt",now),false,false);
+            layer.Update(default,false,false);
+            Check(layer.Visibility==Visibility.Collapsed,"idle or stale signal clears glow");
+        }
+        const int width=1920,height=462;
+        var canvas=(System.Windows.Controls.Canvas)layer.Child;
+        var scene=new System.Windows.Controls.Grid();
+        scene.Children.Add(new System.Windows.Controls.Image {
+            Source=new BitmapImage(new Uri("pack://application:,,,/Resources/PetGlowMoon.png")),
+            Stretch=Stretch.Fill });
+        scene.Children.Add(layer);
+        void Layout()
+        {
+            scene.Measure(new Size(width,height));
+            scene.Arrange(new Rect(0,0,width,height));
+            scene.UpdateLayout();
+        }
+        layer.Update(PetPresence.Sample("thinking","gemini",now),false,true);
+        Layout();
+        layer.SampleTrails(null);
+        Layout();
+        var sprites=canvas.Children.Cast<FrameworkElement>().ToArray();
+        Check(sprites.Length==74 && sprites.Count(v=>v.Opacity>.2)>18,"staggered visible sparkles");
+        var image=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        image.Render(scene);
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using (var file=File.Create(Path.Combine(folder,"thinking.png"))) encoder.Save(file);
+        double Distance(FrameworkElement v)
+        {
+            var p=v.TranslatePoint(new Point(v.Width/2,v.Height/2),canvas);
+            return (p-new Point(width/2d,height/2d)).Length;
+        }
+        layer.SampleTrails(.22);
+        var distances=sprites.Select(Distance).ToArray();
+        Check(sprites.All(v=>v.Opacity>.5),"stars shine near edges");
+        layer.SampleTrails(.98);
+        Check(sprites.Select((v,i)=>Distance(v)<distances[i] && v.Opacity<.01).All(ok=>ok),
+            "stars move inward and disappear");
+        layer.Update(default,false,true);
+        Check(canvas.Children.Count==0,"hidden glow releases all particles");
     }
 }
 #endif

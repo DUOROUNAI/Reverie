@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using ReverieWin.Services;
 namespace ReverieWin;
 
@@ -14,9 +13,9 @@ public partial class MainWindow
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInput input);
     [StructLayout(LayoutKind.Sequential)]
     private struct LastInput {public uint Size,Time;}
-    private Border? _sceneDim,_thinking;
+    private Border? _sceneDim;
+    private PetThinkingGlow? _thinking;
     private string? _automaticTarget,_beforeScene;
-    private PetPresence _petSignal;
     private static bool InFront(string app)
     {
         if(string.IsNullOrWhiteSpace(app))return false;
@@ -124,7 +123,8 @@ public partial class MainWindow
             PollClockObstacles(null,EventArgs.Empty);
         }
         else if(!day.AvoidPet && _boardPage?.Id==AmbientPlan.Clock)AvoidPets([]);
-        var pet=PetPresence.Read(day.Pets && AppSettings.UsageEnabled);
+        bool manualGlow=day.LightingMode=="manual";
+        var pet=PetPresence.Read(day.LightingMode=="auto");
         var scene=ChooseScene(day,DateTime.Now,foreground,idle,_playing,pet.Sleeping);
         if(quiet)scene=(null,.48,true);
         if(scene.Dimming>0 && _sceneDim==null)
@@ -134,26 +134,14 @@ public partial class MainWindow
             Root.Children.Add(_sceneDim);
         }
         if(_sceneDim!=null)_sceneDim.Opacity=scene.Dimming;
-        if(pet!=_petSignal)
+        if ((pet.Thinking || manualGlow) && _thinking == null)
         {
-            _petSignal=pet;
-            if(_thinking!=null)
-            {
-                _thinking.BeginAnimation(OpacityProperty,null);
-                Root.Children.Remove(_thinking);_thinking=null;
-            }
-            if(pet.Thinking)
-            {
-                var (a,b)=ProviderArt.Pet(Palette.For(_theme).IsLight,pet.Model);
-                _thinking=new Border{Width=18,Height=18,CornerRadius=new(9),IsHitTestVisible=false,
-                    Margin=new Thickness(20),HorizontalAlignment=HorizontalAlignment.Right,
-                    VerticalAlignment=VerticalAlignment.Bottom,Background=new LinearGradientBrush(a,b,45)};
-                Panel.SetZIndex(_thinking,3);
-                Root.Children.Add(_thinking);
-                if(SystemParameters.ClientAreaAnimation)_thinking.BeginAnimation(OpacityProperty,
-                    new DoubleAnimation(.38,1,TimeSpan.FromMilliseconds(870)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever});
-            }
+            _thinking = new PetThinkingGlow();
+            Panel.SetZIndex(_thinking,3);
+            Root.Children.Add(_thinking);
         }
+        _thinking?.Update(pet,(pet.Thinking || manualGlow) && Palette.For(_theme).IsLight,
+            SystemParameters.ClientAreaAnimation,day.LightingColor,manualGlow);
         if(_watchPetUntil!=0)
         {
             if(Environment.TickCount64<_watchPetUntil && CanWatchPets)return true;

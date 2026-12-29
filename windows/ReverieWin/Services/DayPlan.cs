@@ -19,6 +19,22 @@ internal sealed class DayPlan
     public int IdleMinutes {get;set;}
     public bool Night {get;set;}
     public bool Pets {get;set;}
+    public string PetGlowColor {get;set;}=PetGlowColors.Auto;
+    public string PetGlowMode {get;set;}="";
+    public string PetManualColor {get;set;}="deepseek";
+
+    // Preserve the old account-page gate for preferences saved before explicit modes.
+    internal string LightingMode => PetGlowMode is "manual" or "auto" or "off" ? PetGlowMode :
+        Pets && AppSettings.UsageEnabled ? "auto" : "off";
+    internal string LightingColor => LightingMode=="manual" ? PetManualColor : PetGlowColor;
+    internal void SetLightingColor(string id)
+    {
+        if (LightingMode=="manual")
+        {
+            if (PetGlowColors.Known(id)) PetManualColor=id;
+        }
+        else PetGlowColor=PetGlowColors.Clean(id);
+    }
     public bool AvoidPet {get;set;}
     public bool InspectPetLayer {get;set;}
     public string QuietApp {get;set;}="";
@@ -31,6 +47,10 @@ internal sealed class DayPlan
         var p=(DayPlan)MemberwiseClone();
         static string Trim(string? s,int max=42)=>new((s??"").Trim().Where(c=>!char.IsControl(c)).Take(max).ToArray());
         p.City=Trim(City,64);
+        p.PetGlowColor=PetGlowColors.Clean(PetGlowColor);
+        p.PetGlowMode=PetGlowMode switch { "auto" or "off" or "manual"=>PetGlowMode, _=>"" };
+        p.PetManualColor=PetGlowColors.Known(PetManualColor)?PetManualColor:"deepseek";
+        if (p.PetGlowMode!="") p.Pets=p.PetGlowMode=="auto";
         p.Event=Trim(Event);
         p.Tasks=(Tasks??[]).Select(t=>Trim(t)).Where(t=>t.Length>0).Take(6).ToArray();
         p.Photos=(Photos??[]).Where(AmbientPlan.LocalPath).Where(x=>Path.GetExtension(x).ToLowerInvariant()

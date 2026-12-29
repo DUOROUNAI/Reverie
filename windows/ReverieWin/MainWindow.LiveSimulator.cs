@@ -162,10 +162,16 @@ public partial class MainWindow
         var wallpaper=_ambientSurface?.FellBack==true ? Sk.Tr("已回退","Fallback")
             : _ambientSurface?.PlayingSilently==true ? Sk.Tr("视频静音中","Muted video")
             : Sk.Tr("静音","Muted");
+        var mode=AppSettings.Daily.LightingMode;
+        var signal=PetPresence.Read(mode=="auto");
+        var lighting=mode=="off" ? Sk.Tr("关闭","Off") : mode=="manual" ? Sk.Tr("手动常亮","Manual")
+            : signal.Thinking ? Sk.Tr("思考中","Thinking") : signal.Sleeping ? Sk.Tr("睡眠中","Asleep")
+            : signal.Idle ? Sk.Tr("已连接 · 空闲","Connected · idle") : Sk.Tr("未收到状态","No signal");
         return string.Join("     ·     ",
             Sk.Tr("页面 ","Pages ")+BoardPageCount(), Sk.Tr("进度 ","Seek ")+seek,
             Sk.Tr("封面 ","Cover ")+cover, Sk.Tr("歌词 ","Lyrics ")+(_lyrics?.Count ?? 0)+Sk.Tr(" 行"," lines"),
-            Sk.Tr("账本更新 ","Ledger ")+data, Sk.Tr("壁纸 ","Wallpaper ")+wallpaper)
+            Sk.Tr("账本更新 ","Ledger ")+data, Sk.Tr("壁纸 ","Wallpaper ")+wallpaper,
+            Sk.Tr("桌宠光效 ","Pet lighting ")+lighting)
             +PlaybackDetails();
     }
 
@@ -199,13 +205,36 @@ public partial class MainWindow
 
     private void OpenOriginalSettings()
     {
+        if (RequestOriginalSettings(WakeOriginalSettings, info=>Process.Start(info))) return;
+        MessageBox.Show(this, Sk.Tr("无法启动 Reverie。请检查程序文件，或从开始菜单打开 Reverie。","Could not start Reverie. Check the program files or open Reverie from the Start menu."),"Reverie");
+    }
+
+    private static bool WakeOriginalSettings()
+    {
         try
         {
             using var signal=EventWaitHandle.OpenExisting("ReverieWin.ShowSettings");
-            if (signal.Set()) return;
+            return signal.Set();
         }
         catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException or IOException) { }
-        MessageBox.Show(this, Sk.Tr("请先启动正式版 Reverie，再打开设置。","Start the installed Reverie first to open settings."),"Reverie");
+        return false;
+    }
+
+    // Only on an explicit request. Launch the sibling app, never a path from
+    // a layout or the working directory. The panel mutex handles launch races.
+    private static bool RequestOriginalSettings(Func<bool> wake,Func<ProcessStartInfo,Process?> start)
+    {
+        if (wake()) return true;
+        try
+        {
+            using var process=start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"ReverieWin.exe"),"--settings")
+                { UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=AppContext.BaseDirectory });
+            return process!=null;
+        }
+        catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private void OpenLiveSimulator()

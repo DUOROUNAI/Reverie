@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 
 // Compiled into the rehearsal only. No shell, installer UI, user folder, registry
 // changes, real shortcuts, or app processes. The test fixtures live near this exe.
@@ -14,10 +15,60 @@ internal static class Rehearse
         checks++;
     }
 
+    static void VerifySystems()
+    {
+        foreach (int build in new[] { 19041, 19042, 19043, 19044, 19045, 22000, 22621, 22631, 26100, 26200 })
+            Package.RequireSystem(new Version(10,0,build,0), true);
+        Assert(true, "Windows 10 2004 through 22H2 and Windows 11 version checks");
+        bool rejected = false;
+        try { Package.RequireSystem(new Version(10,0,18363), true); }
+        catch (InvalidOperationException ex) { rejected = ex.Message.Contains("19041") && !ex.Message.Contains(".NET"); }
+        Assert(rejected, "old OS explains the build requirement only");
+        rejected = false;
+        try { Package.RequireSystem(new Version(10,0,22621), false); }
+        catch (InvalidOperationException ex) { rejected = ex.Message.Contains("x64") && !ex.Message.Contains(".NET"); }
+        Assert(rejected, "unsupported architecture checked independently");
+    }
+
+    static void VerifyMigration(string basePath)
+    {
+        var package = new Package(Path.Combine(basePath, "migrate"));
+        Directory.CreateDirectory(Path.Combine(package.Current, "Resources"));
+        var index = new System.Collections.Generic.List<string> { "Reverie.Windows.1", "0.2.1" };
+        foreach (string name in package.LegacyNames)
+        {
+            byte[] contents = System.Text.Encoding.ASCII.GetBytes("fixture " + name);
+            File.WriteAllBytes(Path.Combine(package.Current, name), contents);
+            using (var sha = SHA256.Create())
+                index.Add(BitConverter.ToString(sha.ComputeHash(contents)).Replace("-", "") + " " + name);
+        }
+        File.WriteAllLines(Path.Combine(package.Current, "Reverie.package"), index);
+        Package.LegacyAvailable = false;
+        package.Install();
+        Assert(package.InstalledVersion(package.Current,true) == package.Version &&
+            package.InstalledVersion(package.Previous,true) == "0.2.1", "upgrade old layout without global runtime");
+        bool rejected = false;
+        try { package.Rollback(); }
+        catch (InvalidOperationException ex) { rejected = ex.Message.Contains(".NET 9"); }
+        Assert(rejected && package.InstalledVersion(package.Current,true) == package.Version,
+            "legacy rollback without .NET 9 leaves the bundle in place");
+        Package.LegacyAvailable = true;
+        package.Rollback();
+        Assert(package.InstalledVersion(package.Current,true) == "0.2.1" &&
+            !File.Exists(Path.Combine(package.Current,"Reverie-Lab.html")), "legacy rollback with runtime");
+        Package.LegacyAvailable = false;
+        package.Rollback();
+        Assert(package.InstalledVersion(package.Current,true) == package.Version, "return to bundle without global runtime");
+        package.Uninstall();
+        Assert(!Directory.Exists(package.Current) && !Directory.Exists(package.Previous), "mixed layout uninstall");
+    }
+
     static void Verify()
     {
         string basePath = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
         Assert(basePath.IndexOf(@"\_shots\release-test\", StringComparison.OrdinalIgnoreCase) >= 0, "isolated test directory");
+        VerifySystems();
+        VerifyMigration(basePath);
         string root = Path.Combine(basePath, "app");
         var package = new Package(root);
         string settings = Path.Combine(basePath, "preferences.fixture");
@@ -25,6 +76,11 @@ internal static class Rehearse
         package.Install();
         Assert(package.InstalledVersion(package.Current, true) == package.Version, "first install and all file signatures");
         Assert(!Directory.Exists(package.Previous), "fresh profile has no previous build");
+        Assert(!File.Exists(Path.Combine(package.Current,"ReverieWin.dll")) &&
+            File.ReadAllText(Path.Combine(package.Current,"Reverie-Lab.html")).Contains("Reverie Lab"),
+            "self-contained app and offline experiment showcase");
+        Assert(File.Exists(Path.Combine(package.Current,"PresentationNative_cor3.dll")) &&
+            Directory.GetFiles(package.Current,"*.dll").Length == 5, "WPF native libraries installed beside the app");
         Assert(!Directory.Exists(Path.Combine(package.Current, "Resources", "Fonts")) &&
             !File.Exists(Path.Combine(package.Current, "ReverieWin.pdb")), "no loose fonts or debug symbols");
         string marker = Path.Combine(package.Current, "Reverie.package");

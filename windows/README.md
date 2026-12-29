@@ -7,7 +7,9 @@
 
 Windows 版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Rurutia-Artemis/Reverie/tree/v0.2.0) 适配，由 [@DUOROUNAI](https://github.com/DUOROUNAI) 维护。[下载 Windows x64 正式版 0.2.1](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1)或查看[首次使用说明](https://github.com/DUOROUNAI/Reverie/blob/windows-v0.2.1/README.md#第一次使用)。下载完整仓库后双击 [showcase/index.html](showcase/index.html) 即可离线切换主题、查看原版对照。
 
-[查看实机验证范围和待测项](docs/validation.md) · [桌宠避让与试用步骤](docs/preview-20261226.md)
+[产品实验清单 · 25 项](docs/features-and-tests.md) · [实机验证范围和待测项](docs/validation.md) · [桌宠避让与试用步骤](docs/preview-20261226.md)
+
+**[下载预览版 0.2.2-preview.6](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.6)** 随包提供桌面运行环境。安装后，在开始菜单搜索 **Reverie Lab**，可以离线浏览与仓库相同的六个场景和 25 项成果。上方正式版 0.2.1 仍需要另装 .NET 9 桌面运行时 x64。
 
 ## Windows 版新增了什么
 
@@ -40,7 +42,9 @@ Spend 页按 Claude、GPT 和 Gemini 分组，汇总本机能读取的 Token，�
 
 ## 先用模拟器体验
 
-适用于 Windows 10 2004 及以上的 x64 设备。用 [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) 在完整仓库根目录打开 PowerShell。构建需要同一仓库里的 `app/Resources/Fonts`。
+安装包用户直接在开始菜单打开 **Reverie Simulator**。安装器面向 Windows 10 版本 2004 起和 Windows 11 的 x64 设备。
+
+以下步骤供开发者从源码运行模拟器。用 [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) 在完整仓库根目录打开 PowerShell。构建需要同一仓库里的 `app/Resources/Fonts`。制作自带运行环境的安装包请看[打包说明](distribution/README.md)。
 
 ```powershell
 Set-Location windows

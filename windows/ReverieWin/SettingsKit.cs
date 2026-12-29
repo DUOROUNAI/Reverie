@@ -687,8 +687,16 @@ public sealed class SkBuilder
 
     /// <summary>SettingsSegments. choices are (label, value).</summary>
     public Border Segments(IReadOnlyList<(string Label, string Value)> choices, string current, Action<string> pick,
-        bool compact = false)
+        bool compact = false, Func<string,Brush?>? swatch = null)
     {
+        FrameworkElement WithColor(TextBlock text,string id)
+        {
+            if (swatch?.Invoke(id) is not {} color) return text;
+            var row=new StackPanel { Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center };
+            row.Children.Add(new Border { Width=10,Height=10,CornerRadius=new(5),Background=color,Margin=new(0,0,5,0) });
+            row.Children.Add(text);
+            return row;
+        }
         double controlH = compact ? 28 : 32;
         var outer = new Border
         {
@@ -711,14 +719,14 @@ public sealed class SkBuilder
                     Effect=new DropShadowEffect {Color=T.ShadowTint,BlurRadius=3,ShadowDepth=1,
                         Direction=270,Opacity=T.Dark ? .35 : .14}
                 });
-                var tb=Text(label,13,640);
+                var tb=WithColor(Text(label,13,640),value);
                 tb.Margin=new Thickness(compact?9:12,0,compact?9:12,0);
                 pill.Children.Add(tb);
                 content=pill;
             }
             else
             {
-                var tb = Text(label, 13, 560, Sk.Brush(T.Text2));
+                var tb = WithColor(Text(label, 13, 560, Sk.Brush(T.Text2)),value);
                 var border = new Border
                 {
                     CornerRadius = new CornerRadius((controlH - 6) / 2),

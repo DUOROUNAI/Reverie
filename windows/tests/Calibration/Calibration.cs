@@ -194,6 +194,7 @@ public partial class SettingsWindow
         return Card;
     }
     internal bool ShowingWallpaper => _pane==SettingsPane.Wallpaper;
+    internal Grid CalibrationRail => _railHost!;
     internal bool DshSelected => _pane==SettingsPane.Studio && _studioPageId==WindowsPages.MeterId;
 
     internal FrameworkElement BudgetPreview() => new SettingsPanes(new SkBuilder(_t, () => { }),this).Build(SettingsPane.Quota);
@@ -285,7 +286,87 @@ public partial class MainWindow
             Check(AppSettings.Ambient.Windowed && AppSettings.TargetDisplay=="saved-panel","Window mode remembers prior display");
         }
         finally {settings.Close();}
+        CheckSettingsRail(folder);
         Console.WriteLine($"PASS {_checks} inline settings checks");
+    }
+
+    private void CheckSettingsRail(string folder)
+    {
+        var original=(AppSettings.Language,AppSettings.Ambient,AppSettings.GlowFinish,AppSettings.GlowStrength,Application.Current.MainWindow);
+        try
+        {
+            AppSettings.GlowFinish="frost";
+            AppSettings.GlowStrength=.5;
+            foreach(double scale in new[]{1d,1.25d,1.5d})
+            foreach(var (language,usage) in new[]{("zh",true),("zh",false),("en",true),("en",false)})
+            {
+                AppSettings.Language=language;
+                AppSettings.Ambient=new AmbientPlan{Enabled=true,Windowed=true,IncludeUsage=usage};
+                var window=new SettingsWindow(this);
+                try
+                {
+                    var card=window.DetachedSettings();
+                    // The isolated card is laid out without creating a native window.
+                    Visual root=card;
+                    while(VisualTreeHelper.GetParent(root) is Visual parent) root=parent;
+                    var size=usage ? new Size(1160,760) : new Size(980,640);
+                    void Layout()
+                    {
+                        // RebuildAll replaces the children. Apply the scale to the new
+                        // tree after creating the button templates, then measure again.
+                        card.Measure(size);
+                        card.Arrange(new Rect(size));
+                        VisualTreeHelper.SetRootDpi(root,new DpiScale(scale,scale));
+                        card.Measure(size);
+                        card.Arrange(new Rect(size));
+                        card.UpdateLayout();
+                    }
+                    List<Button> Tabs()=>Descendants(window.CalibrationRail).OfType<Button>().ToList();
+                    Layout();
+                    int count=usage?8:6;
+                    Check(Tabs().Count==count,"visible settings categories");
+                    double max=0;
+                    for(int i=0;i<count;i++)
+                    {
+                        Tabs()[i].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Layout();
+                        var rail=window.CalibrationRail;
+                        var tab=Tabs()[i];
+                        var panel=Descendants(rail).OfType<Grid>().Single(g=>g.Name=="RailHighlight");
+                        Check(Math.Abs(VisualTreeHelper.GetDpi(tab).DpiScaleY-scale)<.001 &&
+                              Math.Abs(VisualTreeHelper.GetDpi(panel).DpiScaleY-scale)<.001,"settings rail test DPI");
+                        Rect Box(FrameworkElement el)=>el.TransformToAncestor(rail).TransformBounds(new Rect(el.RenderSize));
+                        var bounds=Box(panel);
+                        var row=Box(tab);
+                        max=Math.Max(max,Math.Max(Math.Abs(bounds.Top-row.Top),Math.Abs(bounds.Bottom-row.Bottom)));
+                        foreach(var el in Descendants(tab).OfType<FrameworkElement>().Where(el=>(el is Canvas or TextBlock) && el.Visibility==Visibility.Visible))
+                        {
+                            var box=Box(el);
+                            max=Math.Max(max,Math.Abs((box.Top+box.Bottom-bounds.Top-bounds.Bottom)/2));
+                        }
+                        if(scale==1.25 && language=="zh" && usage && (i==0 || i==count-1))
+                        {
+                            var image=new RenderTargetBitmap(325,680,120,120,PixelFormats.Pbgra32);
+                            var view=new DrawingVisual();
+                            using(var dc=view.RenderOpen())
+                            {
+                                var area=new Rect(0,0,260,544);
+                                dc.DrawRectangle(new VisualBrush(card){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=area},null,area);
+                            }
+                            image.Render(view);
+                            var encoder=new PngBitmapEncoder();
+                            encoder.Frames.Add(BitmapFrame.Create(image));
+                            using var output=File.Create(Path.Combine(folder,$"rail-{i}.png"));
+                            encoder.Save(output);
+                        }
+                    }
+                    Console.WriteLine($"Settings rail {language} {count} {scale:P0}: max offset {max:F2} DIP");
+                    Check(max<=1,"settings highlight, icon, title and summary stay in the same row");
+                }
+                finally{window.Close();}
+            }
+        }
+        finally{(AppSettings.Language,AppSettings.Ambient,AppSettings.GlowFinish,AppSettings.GlowStrength,Application.Current.MainWindow)=original;}
     }
 
     private static int _checks;

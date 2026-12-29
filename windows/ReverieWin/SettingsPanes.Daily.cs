@@ -11,6 +11,16 @@ public partial class SettingsWindow
     internal string? DateDraft;
     internal bool DayTasksEdited;
     internal string? DayResult;
+    internal bool PetSettingsTour;
+    internal void OpenPetSettingsPreview()
+    {
+        PetSettingsTour=true;
+        DayDraft=new DayPlan { PetGlowMode="auto" };
+        RebuildAll();
+        Loaded+=(_,_)=>Dispatcher.InvokeAsync(()=>_paneScroll?.ScrollToEnd(),
+            System.Windows.Threading.DispatcherPriority.ContextIdle);
+        Show();
+    }
 }
 
 public sealed partial class SettingsPanes
@@ -50,10 +60,11 @@ public sealed partial class SettingsPanes
             if(previous.City!=result.City)DayWeather.Clear();
             _w.Host?.DailyChanged(previous.FocusMinutes!=result.FocusMinutes);
             _w.DayDraft=null;_w.DateDraft=null;_w.DayTasksEdited=false;
-            _w.DayResult=L("已保存","Saved");
+            _w.DayResult=_w.PetSettingsTour?L("已在预览中应用","Applied in preview"):L("已保存","Saved");
             _w.RebuildAll();
         }
-        var actions=_b.HStack(10,_b.Button(L("选择轮播页","Choose pages"),_w.ShowRotation),_b.Button(L("保存日常设置","Save changes"),Commit,SkTone.Primary));
+        var saveLabel=_w.PetSettingsTour?L("仅应用到预览","Apply to preview"):L("保存日常设置","Save changes");
+        var actions=_b.HStack(10,_b.Button(L("选择轮播页","Choose pages"),_w.ShowRotation),_b.Button(saveLabel,Commit,SkTone.Primary));
         var daily=Group(L("日常积木","Everyday widgets"),_w.DayResult,actions);
         Row(daily,L("日常页","Today page"),L("在「轮播」勾选日常并应用，或在工作台单独添加积木。","Enable Today in Rotation or add individual widgets in Studio."),
             _b.Text(L("无需账号","No account needed"),13,560,Sk.Brush(T.Text2)));
@@ -112,10 +123,49 @@ public sealed partial class SettingsPanes
                         : L("请先在副屏启用时钟页","Enable the clock on the display");
                 })));
         }
-        if(AppSettings.UsageEnabled)
-            Row(scenes,L("桌宠状态联动","Pet presence"),L("需本机状态文件。睡眠时调暗，思考时显示模型色光点。","Requires the local status file. Dim during sleep and show a dot when thinking."),
-                _b.Switch(d.Pets,v=>d.Pets=v));
-        var save=_b.Button(L("保存日常设置","Save changes"),Commit,SkTone.Primary);
+        var glow=Group(L("桌宠与光效","Pet lighting"),
+            _w.PetSettingsTour ? L("主屏预览 · 不改正式设置","Preview only · changes are temporary") : null,
+            _b.Button(L("小窗试看","Preview"),()=>PetGlowPreview.ShowFor(_w)));
+        var manual=d.LightingMode=="manual";
+        Row(glow,L("联动方式","Lighting mode"),L("自动联动需要桌宠发送状态。没有信号，也可以手动点亮。","Auto needs a status signal. Manual works without a pet."),
+            _b.Segments([(L("关闭","Off"),"off"),(L("自动联动","Auto"),"auto"),(L("手动常亮","Manual"),"manual")],
+                d.LightingMode,id=>{
+                    d.PetGlowMode=id;
+                    _w.DayResult=null;
+                    foreach(Window owned in _w.OwnedWindows.Cast<Window>().ToArray())
+                        if(owned is PetGlowPreview) owned.Close();
+                    _w.RebuildAll();
+                }));
+        if(!manual)
+        {
+            var status=_b.Text("",13,560,Sk.Brush(T.Text2),true);
+            status.MaxWidth=290;
+            void Detect()
+            {
+                var signal=PetPresence.Read(true);
+                string ai=PetGlowColors.Models.FirstOrDefault(m=>m.Value==signal.Model).Label??"AI";
+                status.Text=AppSettings.OfflineDemo ? L("离线演示不读取本机信号","Offline demo") :
+                    signal.Thinking ? L($"已连接 · {ai} 思考中",$"Connected · {ai} thinking") :
+                    signal.Sleeping ? L("已连接 · 睡眠中","Connected · asleep") :
+                    signal.Idle ? L("已连接 · 空闲","Connected · idle") :
+                    L("未收到信号 · 可用手动常亮","No signal · try Manual");
+            }
+            status.Text=L("联动已关闭","Off");
+            if (d.LightingMode=="auto")
+            {
+                var poll=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromSeconds(2) };
+                poll.Tick+=(_,_)=>Detect();
+                status.Loaded+=(_,_)=>{ Detect();poll.Start(); };
+                status.Unloaded+=(_,_)=>poll.Stop();
+            }
+            Row(glow,L("桌宠信号","Pet signal"),L("只读本机状态。思考时泛光，睡眠时调暗。","Local status only. Glow while thinking, dim during sleep."),
+                _b.HStack(10,status,_b.Button(L("检测一次","Check now"),Detect)));
+        }
+        Row(glow,manual ? L("常亮印象色","Manual color") : L("思考印象色","Thinking glow"),
+            manual ? L("无需桌宠信号，按所选颜色持续泛光。","Keep the selected color on without a pet signal.") :
+            L("默认跟随正在思考的 AI，也可以固定一种颜色。","Follow the active AI or keep one color."),
+            PetGlowPreview.ColorPicker(_b,d.LightingColor,d.SetLightingColor,!manual));
+        var save=_b.Button(saveLabel,Commit,SkTone.Primary);
         save.HorizontalAlignment=HorizontalAlignment.Right;
         save.Margin=new Thickness(0,18,0,0);root.Children.Add(save);
         return root;
