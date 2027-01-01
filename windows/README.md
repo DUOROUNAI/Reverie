@@ -9,7 +9,9 @@ Windows 版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Ruruti
 
 [产品实验清单 · 25 项](docs/features-and-tests.md) · [实机验证范围和待测项](docs/validation.md) · [桌宠避让与试用步骤](docs/preview-20261226.md)
 
-**[下载预览版 0.2.2-preview.6](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.6)** 随包提供桌面运行环境。安装后，在开始菜单搜索 **Reverie Lab**，可以离线浏览与仓库相同的六个场景和 25 项成果。上方正式版 0.2.1 仍需要另装 .NET 9 桌面运行时 x64。
+**[下载预览版 0.2.2-preview.7](https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.7/Reverie-0.2.2-preview.7-win-x64.exe)**　·　[更新说明与校验文件](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.7)　·　**反馈 QQ 群 611971008**
+
+预览版随包提供桌面运行环境。安装后，在开始菜单搜索 **Reverie Lab**，可以离线浏览与仓库相同的六个场景和 25 项成果。上方正式版 0.2.1 仍需要另装 .NET 9 桌面运行时 x64。
 
 ## Windows 版新增了什么
 
@@ -41,6 +43,8 @@ Windows 版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Ruruti
 Spend 页按 Claude、GPT 和 Gemini 分组，汇总本机能读取的 Token，包含输入、输出和缓存读写。可切换近 7 天与本月，查看总环、排行或趋势。K、M、B 分别代表千、百万、十亿。订阅用量不折算金额，DeepSeek 总账和桌宠账本独立显示。
 
 ## 诊断报告
+
+这版缺少音响副屏的实机演示，模拟器也覆盖不了每一种设备和缩放组合。欢迎到 **QQ 群 611971008** 或 [GitHub 问题区](https://github.com/DUOROUNAI/Reverie/issues) 告诉我你做了什么、看到了什么。偶尔才出现的问题也值得反馈，报告可选。
 
 Windows 0.2.2-preview.7 起，在「设置 → 屏幕与通用 → 系统」选择「导出诊断报告」，保存为可阅读的 TXT。建议问题出现时在实际运行的程序里导出。模拟器只反映它自己的运行状态。
 
