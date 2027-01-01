@@ -81,6 +81,9 @@ public static class FenceGeometry
     /// </summary>
     public static P? DockPush(P p, R t, Edge edge)
     {
+        // The Windows hook sees the entire desktop, unlike the original view's tracking area.
+        // Exclude the far edges too: MaxX / MaxY can be the first pixel of a different screen.
+        if (!t.Contains(p)) return null;
         const double Band = 6, Margin = 16;
         var q = p;
         switch (edge)

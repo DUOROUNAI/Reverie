@@ -383,6 +383,34 @@ public partial class MainWindow
         _boardSettings = new BoardSettings();
     }
 
+    private static void CheckDockGuard()
+    {
+        var main = FenceGeometry.R.From(new PanelMonitor("main", "1", "main", 0, 0, 3840, 2160, 144, 144, true));
+        var panel = FenceGeometry.R.From(new PanelMonitor("left", "2", "left", -1080, 0, 1080, 1920, 96, 96, false));
+        var bottom = FenceGeometry.Edge.Bottom;
+        Check(FenceGeometry.FreeDockEdge(panel, bottom, [main, panel]) == bottom, "free bottom edge");
+        Check(FenceGeometry.FreeDockEdge(panel, FenceGeometry.Edge.Right, [main, panel]) == null, "shared edge");
+        foreach (int x in new[] { 0, 2000, 3500, 3839 })
+            foreach (int y in new[] { 1914, 1919, 1920, 2159 })
+                Check(FenceGeometry.DockPush(new(x, y), panel, bottom) == null, $"main cursor {x},{y}");
+
+        // A free edge must not affect another display beside it or beyond it, even across a gap.
+        void EdgeCheck(FenceGeometry.Edge edge, FenceGeometry.P inside, FenceGeometry.P expected,
+                       FenceGeometry.P beside, FenceGeometry.P beyond)
+        {
+            Check(FenceGeometry.DockPush(inside, panel, edge) == expected, $"panel push {edge}");
+            Check(FenceGeometry.DockPush(expected, panel, edge) == null, $"stable after push {edge}");
+            Check(FenceGeometry.DockPush(beside, panel, edge) == null, $"beside panel {edge}");
+            Check(FenceGeometry.DockPush(beyond, panel, edge) == null, $"beyond panel {edge}");
+        }
+        EdgeCheck(bottom, new(-400,1919), new(-400,1904), new(-1081,1919), new(-400,1920));
+        EdgeCheck(FenceGeometry.Edge.Top, new(-400,0), new(-400,16), new(0,0), new(-400,-1));
+        EdgeCheck(FenceGeometry.Edge.Left, new(-1080,900), new(-1064,900), new(-1080,1920), new(-1081,900));
+        EdgeCheck(FenceGeometry.Edge.Right, new(-1,900), new(-16,900), new(-1,-1), new(0,900));
+        Check(FenceGeometry.DockPush(new(-400,1913), panel, bottom) == null, "outside bottom band");
+        Check(FenceGeometry.DockPush(new(-400,1914), panel, bottom) == new FenceGeometry.P(-400,1904), "inside bottom band");
+    }
+
     internal void CheckPanelPlacement()
     {
         const string variable="REVERIE_MONITOR";
@@ -735,6 +763,7 @@ public partial class MainWindow
             Check(BoardSettings.Parse(stock.Code())!.EditLayout(profile).Pages[2].Same(expanded.Pages[2]),"trio custom round trip "+profile);
         }
         var date = new DateTime(2026, 12, 16);
+        CheckDockGuard();
         var desktop=new PanelMonitor("main","primary","main",0,0,1280,720,144,144,true);
         var barMonitor=new PanelMonitor("bar","id-bar","Aux",-1920,120,1920,462,120,120,false);
         var otherPanel=barMonitor with {Uuid="other",Width=800,Height=480,Name="Small"};

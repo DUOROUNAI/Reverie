@@ -6,18 +6,18 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1">下载正式版 0.2.1</a></strong>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.7/Reverie-0.2.2-preview.7-win-x64.exe">下载预览版 0.2.2-preview.7</a>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/features-and-tests.md">25 项功能图解</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
+  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1">下载正式版 0.2.1</a></strong>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.8/Reverie-0.2.2-preview.8-win-x64.exe">下载预览版 0.2.2-preview.8</a>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/features-and-tests.md">25 项功能图解</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
 </p>
 
 <p align="center">
-  <strong>反馈 QQ 群 611971008</strong>　·　<a href="#遇到问题">遇到问题，来找我</a>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.7">预览版说明与校验文件</a>
+  <strong>反馈 QQ 群 611971008</strong>　·　<a href="#遇到问题">遇到问题，来找我</a>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8">预览版说明与校验文件</a>
 </p>
 
 **把普通扩展屏变成一眼看懂的 AI 用量看板。** Claude 还剩多少，GPT 什么时候重置，Gemini 够不够撑到下班？抬眼看一排圆环。用 DeepSeek 按量付费，还能单独看今天花了多少钱。
 
 沿用 macOS 原作的额度环、双语歌词和版式工作台，**Windows 版新增 18 种积木**，还有独立账本、Wallpaper Engine 轮播、桌宠联动和副屏校色。没有副屏也能用主屏模拟器试排。
 
-**想试桌宠光效？** 选 [0.2.2-preview.7](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.7)，在「日常与场景 → 桌宠与光效」点「小窗试看」。[自动联动](windows/docs/presence.md)需要桌宠端提供状态，预览包未附带桌宠端扩展。
+**想试桌宠光效？** 选 [0.2.2-preview.8](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8)，在「日常与场景 → 桌宠与光效」点「小窗试看」。[自动联动](windows/docs/presence.md)需要桌宠端提供状态，预览包未附带桌宠端扩展。
 
 <p align="center">
   <picture>
@@ -73,7 +73,7 @@
 | 版本 | 主要功能 | 安装环境 |
 | --- | --- | --- |
 | [正式版 0.2.1](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1) | 使用 AI 额度、按量账本、双语歌词、壁纸和时钟避让 | 需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0) |
-| [预览版 0.2.2-preview.7](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.7) | 一键导出诊断报告、体验桌宠思考光效、在 **Reverie Lab** 离线浏览 25 项功能 | 主程序和模拟器均自带运行环境 |
+| [预览版 0.2.2-preview.8](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8) | 修复副屏模式下鼠标被挡在主屏底部的问题，支持一键导出诊断报告、桌宠光效和 **Reverie Lab** | 主程序和模拟器均自带运行环境 |
 
 两个版本的安装包均未签名，发行页提供 SHA-256 校验文件。升级前请保存试排并退出 Reverie 和模拟器。预览版需要手动下载。
 

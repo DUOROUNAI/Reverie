@@ -9,7 +9,7 @@ Windows 版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Ruruti
 
 [产品实验清单 · 25 项](docs/features-and-tests.md) · [实机验证范围和待测项](docs/validation.md) · [桌宠避让与试用步骤](docs/preview-20261226.md)
 
-**[下载预览版 0.2.2-preview.7](https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.7/Reverie-0.2.2-preview.7-win-x64.exe)**　·　[更新说明与校验文件](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.7)　·　**反馈 QQ 群 611971008**
+**[下载预览版 0.2.2-preview.8](https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.8/Reverie-0.2.2-preview.8-win-x64.exe)**　·　[更新说明与校验文件](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8)　·　**反馈 QQ 群 611971008**
 
 预览版随包提供桌面运行环境。安装后，在开始菜单搜索 **Reverie Lab**，可以离线浏览与仓库相同的六个场景和 25 项成果。上方正式版 0.2.1 仍需要另装 .NET 9 桌面运行时 x64。
 
