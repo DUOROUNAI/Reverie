@@ -621,7 +621,7 @@ public partial class MainWindow : Window
 
     public void ApplyLookLive()
     {
-        try { ReloadBoardFromSettings(); } catch { }
+        try { ReloadBoardFromSettings(); } catch (Exception ex) { SupportReport.Record(SupportReport.Area.Layout,ex); }
     }
     public void ApplyLayoutLive() => ApplyLayout();
     public void ApplyUsageIntervalLive()
@@ -2051,8 +2051,9 @@ public partial class MainWindow : Window
             ApplyUsage(snapshot);
             if(changed) ReloadBoardFromSettings();
         }
-        catch
+        catch (Exception ex)
         {
+            SupportReport.Record(SupportReport.Area.Usage,ex);
             // the page keeps the last numbers
         }
         finally { _refreshingUsage = false; }

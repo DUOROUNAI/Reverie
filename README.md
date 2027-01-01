@@ -52,6 +52,10 @@
 
 <p align="center"><sub>图中为演示数据。封面双宠与多色光带为宣传画面，实际联动可跟随当前模型或固定一种颜色。<br><a href="windows/showcase/">查看界面原图</a>　·　<a href="windows/docs/comparison.md">逐项移植对照</a>　·　<a href="windows/docs/validation.md">实机验证记录</a></sub></p>
 
+## 遇到问题
+
+从 **Windows 0.2.2-preview.7** 起，复现问题后先别重启，打开「设置 → 屏幕与通用 → 系统 → 导出诊断报告」，选择保存位置。旧版没有这个按钮。报告只保存在本机，分享前请打开文本检查内容。可以在 [Windows 问题区](https://github.com/DUOROUNAI/Reverie/issues) 补充发生时间、操作步骤、预期和实际现象。请勿附上整个设置目录或账号凭据。[报告内容和限制](windows/README.md#诊断报告)
+
 ## 第一次使用
 
 适用于 **Windows 10 版本 2004 及以上和 Windows 11 的 x64 设备**。打开对应发行页，在 **Assets** 中下载 `.exe` 安装包。

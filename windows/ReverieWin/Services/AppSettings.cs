@@ -360,7 +360,7 @@ public static partial class AppSettings
             }
             _readFailed = false;
         }
-        catch { _readFailed = true; NeedsSetup = false; }
+        catch (Exception ex) { SupportReport.Record(SupportReport.Area.SettingsRead,ex); _readFailed = true; NeedsSetup = false; }
         LoadCredentials();
     }
 
@@ -430,7 +430,7 @@ public static partial class AppSettings
             _legacyMusic = "";
             return true;
         }
-        catch { return false; }
+        catch (Exception ex) { SupportReport.Record(SupportReport.Area.SettingsWrite,ex); return false; }
     }
 
     internal static void WriteSettings(string path, byte[] bytes)

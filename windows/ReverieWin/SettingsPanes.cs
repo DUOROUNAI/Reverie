@@ -1570,6 +1570,11 @@ public sealed partial class SettingsPanes
         ShowUpdate();
         sysGroup.Children.Add(_b.Hairline());
         sysGroup.Children.Add(updateRow);
+        sysGroup.Children.Add(_b.Hairline());
+        sysGroup.Children.Add(_b.Item(L("问题反馈","Troubleshooting"),
+            L("仅保存版本、屏幕、运行状态和错误码。无账号、原始日志，不上传。",
+              "Local system, display, status and error codes only. No accounts, raw logs or uploads."),
+            trailing:_b.Button(L("导出诊断报告","Export diagnostics"),()=>SupportReport.Export(_w,_w.Host))));
         Add(_b.Section(L("系统", "System"), WindowsUpdates.Label, null, _b.Group(sysGroup)));
         return root;
     }

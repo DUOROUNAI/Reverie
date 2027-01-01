@@ -25,6 +25,13 @@ public partial class MainWindow
         Directory.CreateDirectory(folder);
         ApplyTheme();
         StudioPlacementChecks.Run();
+        var report = SupportReport.Format(
+            [new PanelMonitor("SECRET_DEVICE","SECRET_ID","SECRET_NAME",-1920,0,1920,462,120,120,false)],
+            this,[new(DateTime.Now,SupportReport.Area.Display,unchecked((int)0x80070005))]);
+        if (report.Contains("SECRET_") || !report.Contains("1920x462") || !report.Contains("125%") ||
+            !report.Contains("0x80070005") || !report.Contains("Playing="))
+            throw new InvalidOperationException("Support report fields");
+        _ = SupportReport.Capture(this);
         _checks+=MachinePulse.Check()+PetPresence.Check();
         CheckGlow(folder);
         var plan=new AmbientPlan{ClockX=0};

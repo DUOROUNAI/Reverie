@@ -1561,7 +1561,10 @@ public partial class MainWindow
                 tint=="pink" ? StudioMoon.Value : StudioSun.Value), "theme specific album fixture "+tint);
             Render(1920,462,1,"dsh-"+tint);
             Check(HoverTabs.Children.OfType<Button>().Select(btn=>btn.Content.ToString()).SequenceEqual(["Music","DeepSeek","Coo","Usage","Spend"]),"live tabs "+tint);
-            Check(Descendants(_boardLayer!).OfType<TextBlock>().Any(t=>t.Text=="30"),"monthly ring "+tint);
+            // The fixture spans seven days. Previous-month debits do not count on days 1–6.
+            var monthCost = Enumerable.Range(0, Math.Min(7, DateTime.Today.Day)).Sum(i => 21m - 3m*i);
+            var remaining = QuotaNumbers.Percent(100 - (double)(100m * monthCost / 120m));
+            Check(Descendants(_boardLayer!).OfType<TextBlock>().Any(t=>t.Text==remaining),"monthly ring "+tint);
             Render(1920,462,2,"coo-"+tint);
             Check(TodaySpend().Yuan==7m && BdCostDataFor(new()).Providers.Single().Key=="coo","Coo only "+tint);
             var petText=Descendants(_boardLayer!).OfType<TextBlock>().Select(t=>t.Text).ToList();
