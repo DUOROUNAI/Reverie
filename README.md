@@ -6,18 +6,18 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1">下载正式版 0.2.1</a></strong>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.8/Reverie-0.2.2-preview.8-win-x64.exe">下载预览版 0.2.2-preview.8</a>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/features-and-tests.md">25 项功能图解</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
+  <strong><a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1">下载正式版 0.2.1</a></strong>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.10/Reverie-0.2.2-preview.10-win-x64.exe">下载预览版 0.2.2-preview.10</a>　·　<a href="#第一次使用">第一次使用</a>　·　<a href="windows/docs/features-and-tests.md">25 项功能图解</a>　·　<a href="https://github.com/Rurutia-Artemis/Reverie">macOS 原作</a>
 </p>
 
 <p align="center">
-  <strong>反馈 QQ 群 611971008</strong>　·　<a href="#遇到问题">遇到问题，来找我</a>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8">预览版说明与校验文件</a>
+  <strong>反馈 QQ 群 611971008</strong>　·　<a href="#遇到问题">遇到问题，来找我</a>　·　<a href="https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.10">预览版说明与校验文件</a>
 </p>
 
 **把普通扩展屏变成一眼看懂的 AI 用量看板。** Claude 还剩多少，GPT 什么时候重置，Gemini 够不够撑到下班？抬眼看一排圆环。用 DeepSeek 按量付费，还能单独看今天花了多少钱。
 
 沿用 macOS 原作的额度环、双语歌词和版式工作台，**Windows 版新增 18 种积木**，还有独立账本、Wallpaper Engine 轮播、桌宠联动和副屏校色。没有副屏也能用主屏模拟器试排。
 
-**想试桌宠光效？** 选 [0.2.2-preview.8](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8)，在「日常与场景 → 桌宠与光效」点「小窗试看」。[自动联动](windows/docs/presence.md)需要桌宠端提供状态，预览包未附带桌宠端扩展。
+**想试桌宠光效？** 选 [0.2.2-preview.10](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.10)，在「日常与场景 → 桌宠与光效」点「小窗试看」。[自动联动](windows/docs/presence.md)需要桌宠端提供状态，预览包未附带桌宠端扩展。
 
 <p align="center">
   <picture>
@@ -58,6 +58,8 @@
 
 ## 遇到问题
 
+**网易云在放歌，副屏却显示「未在播放」？** 先在网易云音乐电脑版的设置里找「系统媒体控制（SMTC）」，确认已开启，再播放一首歌，看副屏是否出现歌名。Reverie 设置里的「运行中」只表示播放器已打开。[仍然没有歌名怎么办](windows/README.md#网易云播放检查)
+
 **反馈 QQ 群 611971008**　·　[在 GitHub 提交问题](https://github.com/DUOROUNAI/Reverie/issues)
 
 我是多肉奈。我的音响副屏最近寄回去换色了，身边能帮我拿副屏实测的朋友也很少，所以这版暂时没法给大家做实机演示。模拟器能看排版，却很难还原每个人的屏幕组合、缩放比例和睡眠唤醒后的表现。
@@ -73,7 +75,7 @@
 | 版本 | 主要功能 | 安装环境 |
 | --- | --- | --- |
 | [正式版 0.2.1](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.1) | 使用 AI 额度、按量账本、双语歌词、壁纸和时钟避让 | 需要 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0) |
-| [预览版 0.2.2-preview.8](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8) | 修复副屏模式下鼠标被挡在主屏底部的问题，支持一键导出诊断报告、桌宠光效和 **Reverie Lab** | 主程序和模拟器均自带运行环境 |
+| [预览版 0.2.2-preview.10](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.10) | 修正高缩放下托盘菜单点击失效的问题，窗口保护跳过跨屏截图浮层，支持一键导出诊断报告、桌宠光效和 **Reverie Lab** | 主程序和模拟器均自带运行环境 |
 
 两个版本的安装包均未签名，发行页提供 SHA-256 校验文件。升级前请保存试排并退出 Reverie 和模拟器。预览版需要手动下载。
 

@@ -984,7 +984,7 @@ public partial class MainWindow : Window
                 // Clicking a menu item is also a mouse-down; closing on that press would swallow
                 // the click before MouseUp fires Click (退出 Reverie / 设置… did nothing). Only the
                 // press outside the menu should dismiss it.
-                if (CursorOverTrayMenu()) return;
+                if (!CursorOutsideTrayMenu()) return;
                 _trayMenu.IsOpen = false;
                 _trayMenuWatch!.Stop();
             };
@@ -992,17 +992,20 @@ public partial class MainWindow : Window
         _trayMenuWatch.Start();
     }
 
-    private bool CursorOverTrayMenu()
+    private bool CursorOutsideTrayMenu()
     {
-        try
-        {
-            if (_trayMenu is not { IsLoaded: true } menu || menu.ActualWidth <= 0 || menu.ActualHeight <= 0) return false;
-            if (!GetCursorPos(out var pt)) return false;
-            var origin = menu.PointToScreen(new Point(0, 0));
-            return new Rect(origin.X, origin.Y, menu.ActualWidth, menu.ActualHeight).Contains(pt.X, pt.Y);
-        }
-        catch { return false; }
+        // The popup has its own HWND, possibly on a different monitor from the
+        // hidden panel. Compare both in screen pixels. Never dismiss on an
+        // unknown hit during popup creation or a DPI transition.
+        if (_trayMenu is not { IsLoaded: true } menu ||
+            PresentationSource.FromVisual(menu) is not HwndSource source ||
+            source.IsDisposed || !GetWindowRect(source.Handle, out var bounds) ||
+            !GetCursorPos(out var pt)) return false;
+        return OutsideTrayBounds(pt.X, pt.Y, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
     }
+
+    internal static bool OutsideTrayBounds(int x, int y, int left, int top, int right, int bottom) =>
+        right > left && bottom > top && (x < left || x >= right || y < top || y >= bottom);
 
 
     /// <summary>Secondary-screen right-click menu was removed; billing is changed in Settings now.</summary>

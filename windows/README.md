@@ -9,7 +9,7 @@ Windows 版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Ruruti
 
 [产品实验清单 · 25 项](docs/features-and-tests.md) · [实机验证范围和待测项](docs/validation.md) · [桌宠避让与试用步骤](docs/preview-20261226.md)
 
-**[下载预览版 0.2.2-preview.8](https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.8/Reverie-0.2.2-preview.8-win-x64.exe)**　·　[更新说明与校验文件](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.8)　·　**反馈 QQ 群 611971008**
+**[下载预览版 0.2.2-preview.10](https://github.com/DUOROUNAI/Reverie/releases/download/windows-v0.2.2-preview.10/Reverie-0.2.2-preview.10-win-x64.exe)**　·　[更新说明与校验文件](https://github.com/DUOROUNAI/Reverie/releases/tag/windows-v0.2.2-preview.10)　·　**反馈 QQ 群 611971008**
 
 预览版随包提供桌面运行环境。安装后，在开始菜单搜索 **Reverie Lab**，可以离线浏览与仓库相同的六个场景和 25 项成果。上方正式版 0.2.1 仍需要另装 .NET 9 桌面运行时 x64。
 
@@ -41,6 +41,14 @@ Windows 版依据 Rurutia-Artemis 的 [Reverie v0.2.0](https://github.com/Ruruti
 上图五种积木都来自原作 v0.2.0。在版式工作台把天气和月历各缩成半高，上下摆放，就能给旁边的重置倒计时留出更多宽度。电脑状态显示 Windows 本机的处理器、内存、网络和磁盘数据。天气按选定城市查询。专注计时支持独立开始、暂停和重置。所有展示图均为示例。
 
 Spend 页按 Claude、GPT 和 Gemini 分组，汇总本机能读取的 Token，包含输入、输出和缓存读写。可切换近 7 天与本月，查看总环、排行或趋势。K、M、B 分别代表千、百万、十亿。订阅用量不折算金额，DeepSeek 总账和桌宠账本独立显示。
+
+## 网易云播放检查
+
+如果网易云正在放歌，副屏却没有歌名、封面或歌词，先看副屏有没有显示「未在播放」。
+
+1. 在网易云音乐电脑版的设置里找到系统媒体控制（SMTC）并开启。选项名称可能随版本变化。Reverie 的「播放来源」显示「运行中」，只代表检测到了播放器进程。
+2. 继续播放，检查副屏有没有出现歌名。仍未出现时，可以单独退出并重新打开网易云，再查看 Windows 媒体卡片能否显示当前歌曲。
+3. 如果 Windows 有歌名而副屏没有，请告诉我们网易云版本和启动顺序。如果副屏已有歌名但缺歌词，再检查组件是否选了滚动歌词，并换一首有歌词的歌对照。
 
 ## 诊断报告
 

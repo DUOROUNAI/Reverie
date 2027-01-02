@@ -97,6 +97,7 @@ public sealed partial class WindowEvictor : IDisposable
     private void Scan()
     {
         if (!_started || !AppSettings.EvictorEnabled) { SetBoundary(null); return; }
+        using var pixels = new ScreenLocator.PhysicalPixels();
 
         // Target display must be the secondary one (never evict off the primary display).
         var pick = ScreenLocator.Pick();
@@ -154,7 +155,7 @@ public sealed partial class WindowEvictor : IDisposable
             if (currentPid != c.Pid || currentPid == _ownPid && c.Hwnd != _settingsWindow?.Invoke()) continue;
             var current = VisualBounds(c.Hwnd);
             if (current is null) continue;
-            if (!OnTarget(current.Value, target)) continue;
+            if (!OnTarget(current.Value, target) || SpansDesktop(c.Hwnd, current.Value)) continue;
 
             var now = Now();
 
@@ -181,7 +182,7 @@ public sealed partial class WindowEvictor : IDisposable
 
             var destination = Relocate(current.Value, target, visibleArea);
             var wr = WindowRectOf(c.Hwnd);
-            if (wr is null) continue;
+            if (wr is null || SpansDesktop(c.Hwnd, wr.Value)) continue;
 
             // Convert desired visual frame back to the window rect that SetWindowPos takes
             // (DWM extended frame excludes the invisible resize border/shadow).
@@ -257,7 +258,7 @@ public sealed partial class WindowEvictor : IDisposable
             if (hwnd == _dragWindow || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
             var bounds = VisualBounds(hwnd);
             if (bounds is null) return true;
-            if (!OnTarget(bounds.Value, target)) return true;
+            if (!OnTarget(bounds.Value, target) || SpansDesktop(hwnd, bounds.Value)) return true;
             if (CandidateFor(hwnd, procNames) is { } candidate) result.Add(candidate);
             return true;
         }, IntPtr.Zero);
@@ -292,6 +293,30 @@ public sealed partial class WindowEvictor : IDisposable
     }
 
     // ------------------------------------------------------------ geometry (EvictGeometry.swift)
+
+    // A screen snipper can be a focusable, titled window covering the entire
+    // virtual desktop. Moving that window also shifts its frozen desktop image.
+    // Match all four physical edges, not the chat app's name or its title.
+    internal static bool DesktopFrame(WindowRect frame, WindowRect desktop) =>
+        desktop.Width > 0 && desktop.Height > 0 &&
+        Math.Abs(frame.Left - desktop.Left) <= 2 && Math.Abs(frame.Top - desktop.Top) <= 2 &&
+        Math.Abs(frame.Right - desktop.Right) <= 2 && Math.Abs(frame.Bottom - desktop.Bottom) <= 2;
+
+    private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77,
+        SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79, SM_CMONITORS = 80;
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+
+    private static bool SpansDesktop(IntPtr hwnd, WindowRect frame)
+    {
+        if (GetSystemMetrics(SM_CMONITORS) < 2) return false;
+        var desktop = ToRect(GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+            GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
+        if (DesktopFrame(frame, desktop)) return true;
+        // DWM may omit a resize border from the native window rectangle.
+        if (frame.Width < desktop.Width - 64 || frame.Height < desktop.Height - 64) return false;
+        return WindowRectOf(hwnd) is {} native && DesktopFrame(native, desktop) ||
+               VisualBounds(hwnd) is {} visual && DesktopFrame(visual, desktop);
+    }
 
     /// <summary>isOnTarget(window, target, minOverlap: 8)</summary>
     internal static bool OnTarget(WindowRect window, WindowRect target) => Overlap(window, target, MinOverlap);

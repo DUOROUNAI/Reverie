@@ -662,6 +662,21 @@ public partial class MainWindow
 
     private static void CheckWindowEviction()
     {
+        // Tray popup is 160 x 96 DIPs. Test a press on the last row and
+        // the physical edges, including a popup left of the primary display.
+        foreach (int dpi in new[] { 96, 120, 144, 192 })
+        foreach (int left in new[] { -480, 1800 })
+        {
+            const int top = 710;
+            int right = left + 160 * dpi / 96, bottom = top + 96 * dpi / 96;
+            bool Outside(int x, int y) => MainWindow.OutsideTrayBounds(x, y, left, top, right, bottom);
+            Check(!Outside(left + 80 * dpi / 96, top + 84 * dpi / 96), "tray quit survives mouse down");
+            Check(!Outside(left, top) && !Outside(right - 1, bottom - 1), "tray inside corners");
+            Check(Outside(left - 1, top) && Outside(left, top - 1) &&
+                  Outside(right, top) && Outside(left, bottom), "tray dismiss on outside press");
+        }
+        Check(!MainWindow.OutsideTrayBounds(20, 30, 0, 0, 0, 0), "tray wait for valid bounds");
+
         const long framed = 0x14C70000, normal = 0x00200100;
         Check(WindowEvictor.ShouldMove("ReverieWin", "Reverie 设置", framed, normal, true, true), "move the live settings window");
         Check(!WindowEvictor.ShouldMove("ReverieWin", "ReverieWin", framed, normal, true, false), "protect panel");
@@ -674,6 +689,33 @@ public partial class MainWindow
         Check(!WindowEvictor.ShouldMove("App", "Cortico 桌宠", framed, normal, false, false), "named pet protected");
         Check(WindowEvictor.ShouldMove("App", "Window", framed, normal, false, false), "other app unchanged");
         var main = new WindowEvictor.WindowRect(0, 0, 2560, 1384);
+        // The old rule shrank a 4160-wide capture surface into the main work area.
+        var shifted = new WindowEvictor.WindowRect(-1600,375,1600,900);
+        var whole = new WindowEvictor.WindowRect(-1600,0,4160,1440);
+        Check(WindowEvictor.OnTarget(whole,shifted) &&
+              WindowEvictor.Relocate(whole,shifted,main).Equals(main), "capture would move 1600 pixels");
+        foreach (var desk in new WindowEvictor.WindowRect[] {
+            whole, new(0,0,4160,1440), new(0,-900,2560,2340), new(0,0,2560,2340),
+            new(-1080,-480,4920,2640), new(-1600,-900,6080,2340) })
+        {
+            Check(WindowEvictor.DesktopFrame(desk,desk), "multi-display overlay");
+            Check(WindowEvictor.DesktopFrame(new(desk.Left-1,desk.Top+1,desk.Width+2,desk.Height-2),desk),
+                "rounded capture bounds");
+            Check(!WindowEvictor.DesktopFrame(new(desk.Left+10,desk.Top,desk.Width,desk.Height),desk),
+                "large displaced window");
+            Check(!WindowEvictor.DesktopFrame(new(desk.Left,desk.Top,desk.Width,desk.Height-40),desk),
+                "work area is not the virtual desktop");
+        }
+        Check(!WindowEvictor.DesktopFrame(shifted,whole) && !WindowEvictor.DesktopFrame(main,whole),
+            "single monitor windows still protected");
+        Check(!WindowEvictor.DesktopFrame(default,default), "invalid desktop metrics");
+        foreach (string app in new[] { "QQ", "WeChat", "Weixin" })
+        {
+            var chat = new WindowEvictor.WindowRect(-100,420,900,700);
+            Check(WindowEvictor.ShouldMove(app,"Chat",framed,normal,false,false) &&
+                WindowEvictor.OnTarget(chat,shifted) && !WindowEvictor.DesktopFrame(chat,whole) &&
+                WindowEvictor.Relocate(chat,shifted,main).Left==0, "ordinary chat window protected");
+        }
         foreach (int offset in new[] {343, 640})
         {
             var panel = new WindowEvictor.WindowRect(offset, 1440, 1920, 462);

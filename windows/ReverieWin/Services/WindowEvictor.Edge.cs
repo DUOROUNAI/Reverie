@@ -123,8 +123,9 @@ public sealed partial class WindowEvictor
             if (evt == MoveStart && hook == _moveHook)
             {
                 EndDrag();
+                using var pixels = new ScreenLocator.PhysicalPixels();
                 if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || WindowRectOf(hwnd) is not {} rect ||
-                    CandidateFor(hwnd, new()) is not {} c || c.Pid == _ownPid) return;
+                    SpansDesktop(hwnd, rect) || CandidateFor(hwnd, new()) is not {} c || c.Pid == _ownPid) return;
                 _locationHook = SetWinEventHook(LocationChange, LocationChange, IntPtr.Zero, _callback!,
                     (uint)c.Pid, thread, SkipOwnProcess);
                 if (_locationHook == IntPtr.Zero) return;
@@ -145,9 +146,11 @@ public sealed partial class WindowEvictor
     private void CheckDrag()
     {
         if (!AppSettings.EvictorEnabled || _boundary is not {} target || _dragWindow == IntPtr.Zero) return;
+        using var pixels = new ScreenLocator.PhysicalPixels();
         GetWindowThreadProcessId(_dragWindow, out int pid);
         if (pid != _dragPid || !IsWindowVisible(_dragWindow) || IsIconic(_dragWindow) || IsZoomed(_dragWindow) ||
             WindowRectOf(_dragWindow) is not {} rect) return;
+        if (SpansDesktop(_dragWindow, rect)) { EndDrag(); return; }
         if (!Overlap(rect, target, 0))
         {
             _lastSafe = rect;

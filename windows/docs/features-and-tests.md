@@ -1,6 +1,6 @@
 # Reverie Lab · 产品实验清单
 
-Reverie for Windows · 0.2.2-preview.8
+Reverie for Windows · 0.2.2-preview.10
 
 把常看的信息留在副屏
 
